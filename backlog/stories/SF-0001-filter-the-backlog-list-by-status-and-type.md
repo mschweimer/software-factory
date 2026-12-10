@@ -43,6 +43,9 @@ Defaults used, because the request leaves them open:
 - `/factory:backlog` takes several names too, combined like the options: `draft bug` shows the bugs
   in `draft`. If a name is neither a status nor a type, it says so and shows no list.
 
+For QA: the installed plugin does not contain this change. Test as described in the Technical Notes
+under "Testing from the story branch".
+
 ## Acceptance Criteria
 
 <!-- One ```gherkin block. Every scenario needs a unique name, a When and a Then. -->
