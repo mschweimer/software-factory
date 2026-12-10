@@ -1,0 +1,49 @@
+---
+id: SF-0008
+title: Dashboard board with active agents
+type: user-story
+status: draft
+priority: 3
+forecast_tokens: null
+actual_tokens: 0
+branch: null
+pr: null
+retries:
+  review: 0
+  qa: 0
+created: 2026-12-10
+updated: 2026-12-10
+---
+
+## Story
+
+As a factory user I want a board of all stories by status with the agent working on each
+so that I see at a glance what is happening and what is waiting for me.
+
+## Acceptance Criteria
+
+<!-- One ```gherkin block. Every scenario needs a unique name, a When and a Then. -->
+
+## Open Questions
+
+<!-- "- [ ] Q1: ..." while open, "- [x] Q1: ... → Answer: ..." once answered. -->
+
+## Technical Notes
+
+<!-- Architect, during refinement -->
+
+## Readiness
+
+<!-- Ticked copy of each "definitionOfReady" entry from factory.config.yaml -->
+
+## Plan
+
+<!-- Architect, during planning: approach, then tasks as "- [ ] T1: ..." -->
+
+## Review
+
+## QA Report
+
+## Log
+
+- 2026-12-10T21:03Z created (Product Owner)
