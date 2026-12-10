@@ -2,7 +2,7 @@
 id: SF-0001
 title: "Filter the backlog list by status and type"
 type: user-story
-status: awaiting-approval
+status: ready
 priority: 1
 forecast_tokens: 500000
 actual_tokens: 0
@@ -268,3 +268,4 @@ the throwaway project and type the commands.
 - 2026-12-10T21:03Z created (Product Owner)
 - 2026-12-10T21:48Z draft → refinement (Product Owner)
 - 2026-12-10T21:55Z refinement → awaiting-approval (Architect)
+- 2026-12-10T21:59Z awaiting-approval → ready (Human)
