@@ -1,6 +1,5 @@
 {
   "name": "factory",
-  "version": "0.1.0",
   "description": "Agile development process run by specialised Claude Code agents",
   "author": { "name": "Michael Schweimer" },
   "repository": "https://github.com/mschweimer/software-factory",

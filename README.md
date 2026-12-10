@@ -19,6 +19,13 @@ claude plugin install factory@software-factory --scope project
 
 Start a new Claude Code session and run `/factory:story`. It sets up the project on first use.
 
+To update later, run these commands and start a new session. The plugin has no version number, so every commit on `main` counts as a new version.
+
+```
+claude plugin marketplace update software-factory
+claude plugin update factory@software-factory
+```
+
 ## Usage
 
 | Step | Command | What happens |
