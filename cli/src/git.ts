@@ -1,0 +1,50 @@
+import { execFileSync } from "node:child_process";
+import { Refusal } from "./model.ts";
+
+export function git(cwd: string, ...args: string[]): string {
+  try {
+    return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  } catch (error) {
+    const stderr = (error as { stderr?: string }).stderr?.trim();
+    throw new Refusal(`git ${args[0]} failed: ${stderr || (error as Error).message}`);
+  }
+}
+
+function tryGit(cwd: string, ...args: string[]): string | null {
+  try {
+    return git(cwd, ...args);
+  } catch {
+    return null;
+  }
+}
+
+export function currentBranch(cwd: string): string {
+  return git(cwd, "branch", "--show-current").trim();
+}
+
+export function branchExists(cwd: string, branch: string): boolean {
+  return tryGit(cwd, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`) !== null;
+}
+
+export function branchesWithPrefix(cwd: string, prefix: string): string[] {
+  const out = tryGit(cwd, "for-each-ref", "--format=%(refname:short)", `refs/heads/${prefix}`);
+  return out?.split("\n").filter(Boolean) ?? [];
+}
+
+/** File content on another branch; `path` is relative to `cwd`. */
+export function showFile(cwd: string, branch: string, path: string): string | null {
+  return tryGit(cwd, "show", `${branch}:./${path.replaceAll("\\", "/")}`);
+}
+
+/** Uncommitted changes outside backlog/, as git status lines. */
+export function changesOutsideBacklog(cwd: string): string[] {
+  return git(cwd, "status", "--porcelain", "--untracked-files=all", "--", ".", ":(exclude)backlog")
+    .split("\n")
+    .filter(Boolean);
+}
+
+/** Commits on `branch` that are not on its remote counterpart; null without a remote branch. */
+export function unpushedCommits(cwd: string, branch: string): number | null {
+  const count = tryGit(cwd, "rev-list", "--count", `refs/remotes/origin/${branch}..${branch}`);
+  return count === null ? null : Number(count);
+}

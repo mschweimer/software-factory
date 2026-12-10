@@ -8,9 +8,9 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "build": "node cli/build.mjs",
+    "build": "node cli/build-bundle.ts",
     "test": "node --test \"cli/test/*.test.ts\"",
-    "lint": "biome check cli",
+    "lint": "biome check",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
