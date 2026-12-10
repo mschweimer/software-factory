@@ -1,6 +1,6 @@
 ---
 id: SF-0006
-title: Write an event log through plugin hooks
+title: "Write an event log through plugin hooks"
 type: tech-story
 status: draft
 priority: 3
@@ -8,9 +8,8 @@ forecast_tokens: null
 actual_tokens: 0
 branch: null
 pr: null
-retries:
-  review: 0
-  qa: 0
+review_retries: 0
+qa_retries: 0
 created: 2026-12-10
 updated: 2026-12-10
 ---
@@ -34,7 +33,7 @@ which the dashboard reads. It must work while the dashboard is not running.
 
 ## Readiness
 
-<!-- Ticked copy of each "definitionOfReady" entry from factory.config.yaml -->
+<!-- Ticked copy of each "definitionOfReady" entry from factory.config.json -->
 
 ## Plan
 

@@ -17,7 +17,7 @@
 
 ## Readiness
 
-<!-- Ticked copy of each "definitionOfReady" entry from factory.config.yaml -->
+<!-- Ticked copy of each "definitionOfReady" entry from factory.config.json -->
 
 ## Plan
 

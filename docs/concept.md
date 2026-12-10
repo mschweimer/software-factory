@@ -115,7 +115,7 @@ backlog/
     SF-0002-remember-the-name.md
   retro/
     2026-12-15-SF-0002.md
-factory.config.yaml
+factory.config.json
 ```
 
 The ID prefix (`SF`) is configurable per project. Priority is an explicit field, not the file order.
@@ -125,17 +125,16 @@ The ID prefix (`SF`) is configurable per project. Priority is an explicit field,
 ````markdown
 ---
 id: SF-0001
-title: Greet the user
-type: user-story          # user-story | tech-story | bug
+title: "Greet the user"
+type: user-story
 status: qa
-priority: 2               # 1 is most important
+priority: 2
 forecast_tokens: 200000
 actual_tokens: 0
 branch: story/SF-0001-greet-the-user
 pr: null
-retries:
-  review: 1
-  qa: 0
+review_retries: 1
+qa_retries: 0
 created: 2026-12-08
 updated: 2026-12-09
 ---
@@ -184,13 +183,15 @@ Scenario: Known user is greeted
 - 2026-12-08T09:14Z draft → refinement (Product Owner)
 ````
 
+`type` is `user-story`, `tech-story` or `bug`. `priority` 1 is the most important. The frontmatter is a flat subset of YAML with one field per line, so the CLI can read it without a library.
+
 Bugs additionally carry `## Steps to Reproduce`, `## Expected` and `## Actual`.
 
 A new round is opened by the CLI whenever a story enters review or QA. An old verdict can therefore never pass a later gate.
 
 ### 5.3 Definition of Ready and Definition of Done
 
-Both are checked by the CLI and block the transition when they are not met. A project can add its own criteria in `factory.config.yaml`; agents judge those and tick them in the story file.
+Both are checked by the CLI and block the transition when they are not met. A project can add its own criteria in `factory.config.json`; agents judge those and tick them in the story file.
 
 **Definition of Ready** (`refinement` → `awaiting-approval`, and again on approval):
 - Story text present; for bugs also reproduction steps, expected and actual behaviour
@@ -320,24 +321,29 @@ backlog/*.md ── file watcher ──┤
 
 ## 14. Configuration
 
-`factory.config.yaml` in the target project. The [template](../plugin/templates/factory.config.yaml) explains every option.
+`factory.config.json` in the target project. The [README](../README.md#configuration) explains every option.
 
-```yaml
-idPrefix: SF
-language: en
-commands:
-  test: npm test
-  lint: npm run lint
-  typecheck: npx tsc --noEmit
-limits:
-  reviewRetries: 3
-  qaRetries: 3
-  splitThresholdTokens: 1500000
-git:
-  branchPrefix: story/
-  baseBranch: main
-definitionOfReady: []
-definitionOfDone: []
+```json
+{
+  "idPrefix": "SF",
+  "language": "en",
+  "commands": {
+    "test": "npm test",
+    "lint": "npm run lint",
+    "typecheck": "npx tsc --noEmit"
+  },
+  "limits": {
+    "reviewRetries": 3,
+    "qaRetries": 3,
+    "splitThresholdTokens": 1500000
+  },
+  "git": {
+    "branchPrefix": "story/",
+    "baseBranch": "main"
+  },
+  "definitionOfReady": [],
+  "definitionOfDone": []
+}
 ```
 
 The budget factor follows with the token budget in Phase 2.
@@ -352,13 +358,13 @@ plugin/
   agents/                  # role agents
   skills/                  # one folder per skill
   templates/               # story templates, default config
-  dist/factory.mjs         # bundled CLI; needs Node 20, no npm install
+  cli/                     # TypeScript CLI, run by Node directly: no build, no npm packages
   hooks/                   # Phase 2: gate guard, metrics, dashboard events
-cli/                       # TypeScript sources and tests of the CLI
+test/                      # tests of the CLI
 dashboard/                 # Phase 3: Node server + web UI
 backlog/                   # the factory's own backlog (dogfooding)
 docs/
-factory.config.yaml        # config for developing the factory itself
+factory.config.json        # config for developing the factory itself
 ```
 
 ## 16. Bootstrapping

@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { STATES, TRANSITIONS } from "../src/model.ts";
-import { section } from "../src/story.ts";
-import { GHERKIN, makeReady, project, reachQa, startStory } from "./helpers.ts";
+import { STATES, TRANSITIONS } from "../plugin/cli/model.ts";
+import { section } from "../plugin/cli/story.ts";
+import { GHERKIN, makeReady, NODE, project, reachQa, startStory } from "./helpers.ts";
 
 test("a story runs from draft to done", (t) => {
   const p = project(t);
@@ -77,7 +77,7 @@ test("only approve leads to ready", (t) => {
 });
 
 test("Definition of Ready names everything that is missing", (t) => {
-  const p = project(t, "commands: {test: node -v}\ndefinitionOfReady: [Reviewed by legal]\n");
+  const p = project(t, { ...NODE, definitionOfReady: ["Reviewed by legal"] });
   p.force("refinement");
   p.fill("Open Questions", "- [ ] Q1: Which language?");
   const ask = () => p.factory("transition", "1", "awaiting-approval", "--by", "Architect");
@@ -166,7 +166,8 @@ test("an old approval does not pass a new review round", (t) => {
     () => p.factory("transition", "1", "qa", "--by", "Reviewer"),
     /latest "Review" round/,
   );
-  assert.deepEqual(p.story().meta.retries, { review: 0, qa: 1 });
+  assert.equal(p.story().meta.review_retries, 0);
+  assert.equal(p.story().meta.qa_retries, 1);
 });
 
 test("a story is sent back only with a matching verdict", (t) => {
@@ -181,7 +182,7 @@ test("a story is sent back only with a matching verdict", (t) => {
 });
 
 test("retries are limited and a new approval resets them", (t) => {
-  const p = project(t, "commands: {test: node -v}\nlimits: {reviewRetries: 1}\n");
+  const p = project(t, { ...NODE, limits: { reviewRetries: 1 } });
   startStory(p);
   p.fill("Plan", "- [x] T1: Greet");
   p.factory("transition", "1", "in-progress", "--by", "X");
@@ -200,16 +201,16 @@ test("retries are limited and a new approval resets them", (t) => {
   p.git("add", "-A");
   p.git("commit", "--quiet", "-m", "wip");
   p.factory("approve", "1");
-  assert.equal(p.story().meta.retries.review, 0);
+  assert.equal(p.story().meta.review_retries, 0);
   p.factory("start", "1");
   assert.equal(p.story().meta.status, "planning");
 });
 
 test("Definition of Done checks scenarios, criteria, commands and the pull request", (t) => {
-  const p = project(
-    t,
-    'commands: {test: node -e "process.exit(3)", lint: null}\ndefinitionOfDone: [Docs updated]\n',
-  );
+  const p = project(t, {
+    commands: { test: 'node -e "process.exit(3)"', lint: null },
+    definitionOfDone: ["Docs updated"],
+  });
   reachQa(p);
   p.fill("QA Report", "- [x] Say hello — seen\n- [ ] Say goodbye\n\n**Verdict:** passed");
   const finish = () => p.factory("transition", "1", "awaiting-merge", "--by", "QA");
@@ -224,7 +225,7 @@ test("Definition of Done checks scenarios, criteria, commands and the pull reque
 });
 
 test("missing commands do not pass silently", (t) => {
-  const p = project(t, "idPrefix: SF\n");
+  const p = project(t, {});
   assert.throws(() => p.factory("check", "1", "dod"), /No "commands" configured/);
 });
 
@@ -264,7 +265,7 @@ test("the list shows started stories with their real state", (t) => {
 });
 
 test("stories get consecutive ids and init keeps existing files", (t) => {
-  const p = project(t, "commands: {test: node -v}\n");
+  const p = project(t);
   assert.match(
     p.factory("new", "--type", "bug", "--title", "Oops"),
     /^SF-0002 backlog\/stories\/SF-0002-oops\.md$/,
@@ -273,6 +274,14 @@ test("stories get consecutive ids and init keeps existing files", (t) => {
   assert.ok(existsSync(join(p.dir, "backlog", "README.md")));
   p.git("switch", "--quiet", "--create", "other");
   assert.throws(() => p.factory("new", "--type", "bug", "--title", "x"), /created on "main"/);
+});
+
+test("a broken configuration is refused", (t) => {
+  const p = project(t);
+  p.write("factory.config.json", "{");
+  assert.throws(() => p.factory("list"), /not valid JSON/);
+  p.write("factory.config.json", "[]");
+  assert.throws(() => p.factory("list"), /JSON object/);
 });
 
 test("bad input is refused", (t) => {

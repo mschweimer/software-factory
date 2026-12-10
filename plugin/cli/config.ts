@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { parse } from "yaml";
 import { Refusal } from "./model.ts";
 
-export const CONFIG_FILE = "factory.config.yaml";
+export const CONFIG_FILE = "factory.config.json";
 
 export interface Config {
   idPrefix: string;
@@ -27,7 +26,7 @@ export const DEFAULTS: Config = {
   definitionOfDone: [],
 };
 
-/** Walks up from `cwd` to the directory holding factory.config.yaml. */
+/** Walks up from `cwd` to the directory holding factory.config.json. */
 export function findRoot(cwd: string): string {
   for (let dir = cwd; ; dir = dirname(dir)) {
     if (existsSync(join(dir, CONFIG_FILE))) return dir;
@@ -38,13 +37,16 @@ export function findRoot(cwd: string): string {
 }
 
 export function loadConfig(root: string): Config {
-  let raw: Record<string, unknown>;
+  let raw: unknown;
   try {
-    raw = parse(readFileSync(join(root, CONFIG_FILE), "utf8")) ?? {};
+    raw = JSON.parse(readFileSync(join(root, CONFIG_FILE), "utf8").replace(/^\uFEFF/, ""));
   } catch (error) {
-    throw new Refusal(`${CONFIG_FILE} is not valid YAML: ${(error as Error).message}`);
+    throw new Refusal(`${CONFIG_FILE} is not valid JSON: ${(error as Error).message}`);
   }
-  return parseConfig(raw);
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    throw new Refusal(`${CONFIG_FILE} must contain a JSON object`);
+  }
+  return parseConfig(raw as Record<string, unknown>);
 }
 
 export function parseConfig(raw: Record<string, unknown>): Config {
@@ -55,7 +57,7 @@ export function parseConfig(raw: Record<string, unknown>): Config {
   const section = <K extends "limits" | "git" | "commands">(key: K): Config[K] => {
     const value = raw[key] ?? {};
     if (typeof value !== "object" || Array.isArray(value)) {
-      problems.push(`"${key}" must be a mapping`);
+      problems.push(`"${key}" must be an object`);
       return DEFAULTS[key];
     }
     return { ...DEFAULTS[key], ...value } as Config[K];
@@ -63,7 +65,7 @@ export function parseConfig(raw: Record<string, unknown>): Config {
   const list = (key: "definitionOfReady" | "definitionOfDone"): string[] => {
     const value = raw[key] ?? [];
     if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
-      problems.push(`"${key}" must be a list of texts`);
+      problems.push(`"${key}" must be a list of strings`);
       return [];
     }
     return value;
@@ -92,7 +94,7 @@ export function parseConfig(raw: Record<string, unknown>): Config {
   for (const [name, value] of Object.entries(config.git)) {
     if (!(name in DEFAULTS.git)) problems.push(`unknown key "git.${name}"`);
     else if (typeof value !== "string" || value === "") {
-      problems.push(`"git.${name}" must be a text`);
+      problems.push(`"git.${name}" must be a string`);
     }
   }
   for (const [name, value] of Object.entries(config.commands)) {

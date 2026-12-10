@@ -10,9 +10,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
-import { run } from "../src/commands.ts";
-import type { State } from "../src/model.ts";
-import { appendToSection, parseStory, type Story, saveStory } from "../src/story.ts";
+import { run } from "../plugin/cli/commands.ts";
+import type { State } from "../plugin/cli/model.ts";
+import { appendToSection, parseStory, type Story, saveStory } from "../plugin/cli/story.ts";
 
 export interface Project {
   dir: string;
@@ -28,8 +28,11 @@ export interface Project {
   force: (state: State) => void;
 }
 
+/** A check command that always passes. */
+export const NODE = { commands: { test: "node -v" } };
+
 /** A git project with one draft user story, SF-0001. */
-export function project(t: TestContext, config = "commands:\n  test: node -v\n"): Project {
+export function project(t: TestContext, config: Record<string, unknown> = NODE): Project {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "factory-")));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
@@ -51,7 +54,7 @@ export function project(t: TestContext, config = "commands:\n  test: node -v\n")
   git("config", "user.email", "test@example.com");
   git("config", "core.autocrlf", "false");
   factory("init");
-  write("factory.config.yaml", config);
+  write("factory.config.json", JSON.stringify(config));
   factory("new", "--type", "user-story", "--title", "Greet the user");
   git("add", "-A");
   git("commit", "--quiet", "-m", "init");

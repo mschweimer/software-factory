@@ -10,7 +10,7 @@ Phase 1 of the [roadmap](docs/roadmap.md): every process step works as a skill y
 
 ## Installation
 
-You need [Claude Code](https://claude.com/claude-code), Git, Node 20 or newer, and the [GitHub CLI](https://cli.github.com/) (signed in, to open pull requests). In the project you want to develop:
+You need [Claude Code](https://claude.com/claude-code), Git, Node 22.18 or newer, and the [GitHub CLI](https://cli.github.com/) (signed in, to open pull requests). In the project you want to develop:
 
 ```
 claude plugin marketplace add mschweimer/software-factory
@@ -34,12 +34,28 @@ Start a new Claude Code session and run `/factory:story`. It sets up the project
 
 `/factory:backlog` shows all stories and what is waiting for you. After refining, push `main` yourself: the factory never does.
 
+## Configuration
+
+`factory.config.json` in your project. All fields are optional, apart from `commands`.
+
+| Field | Meaning | Default |
+|---|---|---|
+| `idPrefix` | Prefix of story ids. Do not change it once stories exist. | `"SF"` |
+| `language` | Language of stories, documentation, code and commits | `"en"` |
+| `commands` | Checks that must pass before a story is done, as name and command. `null` switches one off. | |
+| `limits.reviewRetries`, `limits.qaRetries` | How often review or QA may send a story back | `3` |
+| `limits.splitThresholdTokens` | A story with a higher forecast must be split | `1500000` |
+| `git.branchPrefix` | Prefix of story branches | `"story/"` |
+| `git.baseBranch` | Branch that stories start from and are merged into | `"main"` |
+| `definitionOfReady`, `definitionOfDone` | Extra criteria in plain text, judged by agents | `[]` |
+
 ## Development
 
 ```
 npm install
 npm test
-npm run build      # rebuild plugin/dist after changing cli/
+npm run typecheck
+npm run lint
 claude --plugin-dir ./plugin
 ```
 

@@ -1,6 +1,5 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { parse, stringify } from "yaml";
 import { isState, isType, Refusal, type State, type StoryType } from "./model.ts";
 
 export const STORIES_DIR = join("backlog", "stories");
@@ -15,7 +14,8 @@ export interface Meta {
   actual_tokens: number;
   branch: string | null;
   pr: string | null;
-  retries: { review: number; qa: number };
+  review_retries: number;
+  qa_retries: number;
   created: string;
   updated: string;
 }
@@ -26,27 +26,92 @@ export interface Story {
   body: string;
 }
 
-export function parseStory(text: string, file: string): Story {
-  const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text.replaceAll("\r\n", "\n"));
-  const name = basename(file);
-  if (!match) throw new Refusal(`${name}: no YAML frontmatter found`);
-  let meta: Meta;
-  try {
-    meta = parse(match[1] as string);
-  } catch (error) {
-    throw new Refusal(`${name}: invalid frontmatter: ${(error as Error).message}`);
+/** All frontmatter fields, in the order they are written. */
+const FIELDS: Record<keyof Meta, "text" | "number"> = {
+  id: "text",
+  title: "text",
+  type: "text",
+  status: "text",
+  priority: "number",
+  forecast_tokens: "number",
+  actual_tokens: "number",
+  branch: "text",
+  pr: "text",
+  review_retries: "number",
+  qa_retries: "number",
+  created: "text",
+  updated: "text",
+};
+
+/**
+ * Frontmatter is a flat subset of YAML, one `key: value` per line. That keeps the
+ * plugin free of dependencies, so it runs without npm install or a build.
+ */
+function parseMeta(text: string): Meta {
+  const meta: Record<string, string | number | null> = {
+    priority: 3,
+    forecast_tokens: null,
+    actual_tokens: 0,
+    branch: null,
+    pr: null,
+    review_retries: 0,
+    qa_retries: 0,
+  };
+  for (const line of text.split("\n")) {
+    if (line.trim() === "") continue;
+    const [, key = "", raw = ""] = /^([a-z_]+):(?: +(.*))?$/.exec(line) ?? [];
+    const value = raw.trim();
+    const kind = FIELDS[key as keyof Meta];
+    if (kind === "text") {
+      meta[key] = parseText(value);
+    } else if (kind === "number") {
+      const empty = key === "forecast_tokens" && value === "null";
+      if (!empty && !/^\d+$/.test(value)) {
+        throw new Refusal(`"${key}" must be a whole number, not "${value}"`);
+      }
+      meta[key] = empty ? null : Number(value);
+    } else {
+      throw new Refusal(`cannot read the line "${line}" in the frontmatter`);
+    }
   }
-  if (!isState(meta?.status)) throw new Refusal(`${name}: unknown status "${meta?.status}"`);
-  if (!isType(meta.type)) throw new Refusal(`${name}: unknown type "${meta.type}"`);
-  if (!name.startsWith(`${meta.id}-`)) {
-    throw new Refusal(`${name}: file name does not start with its id "${meta.id}"`);
-  }
-  meta.retries ??= { review: 0, qa: 0 };
-  return { file, meta, body: match[2] as string };
+  if (!isState(meta.status)) throw new Refusal(`unknown status "${meta.status ?? ""}"`);
+  if (!isType(meta.type)) throw new Refusal(`unknown type "${meta.type ?? ""}"`);
+  if (!meta.title) throw new Refusal("the title is missing");
+  return meta as unknown as Meta;
 }
 
-export function serializeStory(story: Story): string {
-  return `---\n${stringify(story.meta, { lineWidth: 0 })}---\n${story.body}`;
+function parseText(value: string): string | null {
+  if (value === "" || value === "null") return null;
+  if (!value.startsWith('"')) return value;
+  try {
+    return String(JSON.parse(value));
+  } catch {
+    throw new Refusal(`${value} is not a valid quoted text`);
+  }
+}
+
+export function parseStory(text: string, file: string): Story {
+  const name = basename(file);
+  const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text.replaceAll("\r\n", "\n"));
+  if (!match) throw new Refusal(`${name}: no frontmatter found`);
+  try {
+    const meta = parseMeta(match[1] as string);
+    if (!name.startsWith(`${meta.id}-`)) {
+      throw new Refusal(`file name does not start with its id "${meta.id}"`);
+    }
+    return { file, meta, body: match[2] as string };
+  } catch (error) {
+    if (error instanceof Refusal) throw new Refusal(`${name}: ${error.message}`);
+    throw error;
+  }
+}
+
+export function serializeStory({ meta, body }: Story): string {
+  const lines = (Object.keys(FIELDS) as (keyof Meta)[]).map((key) =>
+    // The title is free text: a quoted JSON string is valid YAML for any content.
+    key === "title" ? `title: ${JSON.stringify(meta.title)}` : `${key}: ${meta[key]}`,
+  );
+  return `---\n${lines.join("\n")}\n---\n${body}`;
 }
 
 export function saveStory(story: Story): void {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseConfig } from "../src/config.ts";
+import { parseConfig } from "../plugin/cli/config.ts";
 import {
   appendToSection,
   isTicked,
@@ -12,7 +12,7 @@ import {
   serializeStory,
   slugify,
   verdict,
-} from "../src/story.ts";
+} from "../plugin/cli/story.ts";
 import { GHERKIN } from "./helpers.ts";
 
 const TEXT = `---
@@ -25,9 +25,8 @@ forecast_tokens: null
 actual_tokens: 0
 branch: null
 pr: null
-retries:
-  review: 0
-  qa: 0
+review_retries: 0
+qa_retries: 0
 created: 2026-12-10
 updated: 2026-12-10
 ---
@@ -67,11 +66,16 @@ test("Windows line endings are accepted", () => {
 
 test("broken story files are refused with their name", () => {
   for (const [text, message] of [
-    ["no frontmatter", /no YAML frontmatter/],
+    ["no frontmatter", /no frontmatter/],
     [TEXT.replace("status: draft", "status: nope"), /unknown status "nope"/],
     [TEXT.replace("type: user-story", "type: epic"), /unknown type "epic"/],
     [TEXT.replace("id: SF-0001", "id: SF-0002"), /does not start with its id/],
-    [TEXT.replace("title: ", "title: ["), /invalid frontmatter/],
+    [TEXT.replace('user"', "user"), /not a valid quoted text/],
+    [TEXT.replace("title: ", "title:\nnope: "), /cannot read the line "nope: /],
+    [TEXT.replace("title: ", "title:\n#"), /cannot read the line/],
+    [TEXT.replace(/title: .*/, "title:"), /title is missing/],
+    [TEXT.replace("priority: 3", "priority: null"), /"priority" must be a whole number/],
+    [TEXT.replace("priority: 3", "priority: high"), /"priority" must be a whole number/],
   ] as const) {
     assert.throws(
       () => parse(text),
@@ -81,6 +85,27 @@ test("broken story files are refused with their name", () => {
         return true;
       },
     );
+  }
+});
+
+test("hand-written frontmatter may be plain or incomplete", () => {
+  const plain = parse(
+    TEXT.replace(/title: .*/, "title: Greet: the user").replace(/pr: null\n/, ""),
+  );
+  assert.equal(plain.meta.title, "Greet: the user");
+  assert.equal(plain.meta.pr, null);
+  assert.equal(parse(TEXT.replace(/title: .*/, "title: 2026")).meta.title, "2026");
+  assert.equal(
+    parse(TEXT.replace("pr: null", "pr: https://x.y/pull/1")).meta.pr,
+    "https://x.y/pull/1",
+  );
+});
+
+test("any title survives writing", () => {
+  for (const title of ['Say "hi": a #test', "null", "C:\\temp — ä"]) {
+    const story = parse();
+    story.meta.title = title;
+    assert.equal(parse(serializeStory(story)).meta.title, title);
   }
 });
 

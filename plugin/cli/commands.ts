@@ -99,8 +99,8 @@ function init(args: string[], cwd: string): string {
   if (existsSync(config)) {
     done.push(`${CONFIG_FILE} already exists, left unchanged`);
   } else {
-    const text = readFileSync(templatePath(CONFIG_FILE), "utf8");
-    writeFileSync(config, text.replace(/^idPrefix: .*$/m, `idPrefix: ${prefix}`));
+    const template = JSON.parse(readFileSync(templatePath(CONFIG_FILE), "utf8"));
+    writeFileSync(config, `${JSON.stringify({ ...template, idPrefix: prefix }, null, 2)}\n`);
     done.push(`Created ${CONFIG_FILE}: set the test, lint and typecheck commands there`);
   }
   const stories = join(cwd, STORIES_DIR);
@@ -138,7 +138,8 @@ function create(args: string[], { root, config }: Context): string {
       actual_tokens: 0,
       branch: null,
       pr: null,
-      retries: { review: 0, qa: 0 },
+      review_retries: 0,
+      qa_retries: 0,
       created: today,
       updated: today,
     },
@@ -313,12 +314,12 @@ function gateFor(story: Story, from: State, to: State, config: Config, root: str
 
 function countRetry(story: Story, kind: "review" | "qa", config: Config): void {
   const limit = kind === "review" ? config.limits.reviewRetries : config.limits.qaRetries;
-  if (story.meta.retries[kind] >= limit) {
+  if (story.meta[`${kind}_retries`] >= limit) {
     throw new Refusal(
       `${story.meta.id} already used all ${limit} ${kind} retries. Move it to "blocked" with a note.`,
     );
   }
-  story.meta.retries[kind] += 1;
+  story.meta[`${kind}_retries`] += 1;
 }
 
 function approve(args: string[], { root, config }: Context): string {
@@ -326,7 +327,8 @@ function approve(args: string[], { root, config }: Context): string {
   expectState(story, "awaiting-approval", "blocked");
   requireStoryBranch(story, root, config);
   demand("Definition of Ready", definitionOfReady(story, config));
-  story.meta.retries = { review: 0, qa: 0 };
+  story.meta.review_retries = 0;
+  story.meta.qa_retries = 0;
   move(story, "ready", "Human");
   return `${story.meta.id} "${story.meta.title}" is approved and ready. ${commit(story, root, config)}`;
 }
@@ -459,12 +461,8 @@ function options<T extends OptionSpec>(args: string[], spec: T) {
   }
 }
 
-/** Templates sit next to dist/ in the plugin; the second path serves the TypeScript sources. */
 function templatePath(name: string): string {
-  const paths = ["../templates/", "../../plugin/templates/"].map((dir) =>
-    fileURLToPath(new URL(dir + name, import.meta.url)),
-  );
-  return paths.find((path) => existsSync(path)) ?? (paths[0] as string);
+  return fileURLToPath(new URL(`../templates/${name}`, import.meta.url));
 }
 
 function toPosix(path: string): string {

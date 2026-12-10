@@ -91,7 +91,7 @@ export function qaPassed(story: Story, config: Config): Problems {
 export function commandsPass(config: Config, root: string): Problems {
   const entries = Object.entries(config.commands);
   if (entries.length === 0) {
-    return ['No "commands" configured in factory.config.yaml (set one to null to switch it off)'];
+    return ['No "commands" configured in factory.config.json (set one to null to switch it off)'];
   }
   const problems: Problems = [];
   for (const [name, command] of entries) {

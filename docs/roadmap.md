@@ -11,7 +11,7 @@ Each phase ends with explicit exit criteria. A phase is complete only when all o
 Deliverables:
 - Plugin skeleton (`.claude-plugin/marketplace.json`, `plugin/.claude-plugin/plugin.json`), installable locally
 - Story templates (User Story, Tech Story, Bug) and the story file format
-- `factory.config.yaml` schema with defaults (commands, limits, DoR, DoD)
+- `factory.config.json` schema with defaults (commands, limits, DoR, DoD)
 - Role agents: PO, Architect, Developer, Reviewer, QA
 - CLI that enforces the workflow: states, DoR, DoD, retry limits
 - Skills: `/factory:story`, `refine`, `approve`, `plan`, `implement`, `review`, `qa`, `backlog`

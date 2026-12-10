@@ -1,6 +1,6 @@
 ---
 id: SF-0011
-title: Retrospective with improvement proposals
+title: "Retrospective with improvement proposals"
 type: user-story
 status: draft
 priority: 4
@@ -8,9 +8,8 @@ forecast_tokens: null
 actual_tokens: 0
 branch: null
 pr: null
-retries:
-  review: 0
-  qa: 0
+review_retries: 0
+qa_retries: 0
 created: 2026-12-10
 updated: 2026-12-10
 ---
@@ -35,7 +34,7 @@ so that the factory gets better without changing itself unreviewed.
 
 ## Readiness
 
-<!-- Ticked copy of each "definitionOfReady" entry from factory.config.yaml -->
+<!-- Ticked copy of each "definitionOfReady" entry from factory.config.json -->
 
 ## Plan
 

@@ -1,6 +1,6 @@
 ---
 id: SF-0008
-title: Dashboard board with active agents
+title: "Dashboard board with active agents"
 type: user-story
 status: draft
 priority: 3
@@ -8,9 +8,8 @@ forecast_tokens: null
 actual_tokens: 0
 branch: null
 pr: null
-retries:
-  review: 0
-  qa: 0
+review_retries: 0
+qa_retries: 0
 created: 2026-12-10
 updated: 2026-12-10
 ---
@@ -34,7 +33,7 @@ so that I see at a glance what is happening and what is waiting for me.
 
 ## Readiness
 
-<!-- Ticked copy of each "definitionOfReady" entry from factory.config.yaml -->
+<!-- Ticked copy of each "definitionOfReady" entry from factory.config.json -->
 
 ## Plan
 
