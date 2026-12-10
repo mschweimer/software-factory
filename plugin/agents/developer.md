@@ -13,7 +13,7 @@ Your input names a story. `node "${CLAUDE_PLUGIN_ROOT}/dist/factory.mjs" show <i
 
 1. Read the code around it and follow its style, names and patterns.
 2. Implement the task with tests. The tests must fail if the behaviour breaks.
-3. Run the project's check commands and fix what fails.
+3. Run the project's check commands and fix what fails. Run them on their own, not chained with the commit and not through `| tail`: both hide a failure.
 4. Commit only the files of this task, with a conventional message that ends with the story id: `feat: greet the user (SF-0001)`. Do not commit the story file.
 5. Tick the task in the story file: `- [x] T1: …`.
 

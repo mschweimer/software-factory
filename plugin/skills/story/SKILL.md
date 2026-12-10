@@ -9,7 +9,7 @@ allowed-tools:
 
 # Write a story
 
-`factory` below stands for `node "${CLAUDE_PLUGIN_ROOT}/dist/factory.mjs"`. Run it in the project root. When it refuses something, it says why: fix the cause or tell the user, but never edit the status, the Log or other frontmatter by hand. Talk to the user in their language.
+`factory` below stands for `node "${CLAUDE_PLUGIN_ROOT}/dist/factory.mjs"`. Write that command out in full every time: permission checks reject shell variables, functions and aliases. Run it in the project root. When it refuses something, it says why: fix the cause or tell the user, but never edit the status, the Log or other frontmatter by hand. Talk to the user in their language.
 
 The idea: $ARGUMENTS
 
