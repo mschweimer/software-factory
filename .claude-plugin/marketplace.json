@@ -1,0 +1,12 @@
+{
+  "name": "software-factory",
+  "description": "Software development with AI agents, from backlog to pull request",
+  "owner": { "name": "Michael Schweimer" },
+  "plugins": [
+    {
+      "name": "factory",
+      "source": "./plugin",
+      "description": "Agile development process run by specialised Claude Code agents"
+    }
+  ]
+}
