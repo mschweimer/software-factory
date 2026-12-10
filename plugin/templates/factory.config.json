@@ -1,0 +1,20 @@
+{
+  "idPrefix": "SF",
+  "language": "en",
+  "commands": {
+    "test": "npm test",
+    "lint": "npm run lint",
+    "typecheck": "npx tsc --noEmit"
+  },
+  "limits": {
+    "reviewRetries": 3,
+    "qaRetries": 3,
+    "splitThresholdTokens": 1500000
+  },
+  "git": {
+    "branchPrefix": "story/",
+    "baseBranch": "main"
+  },
+  "definitionOfReady": [],
+  "definitionOfDone": []
+}

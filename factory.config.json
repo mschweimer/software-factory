@@ -1,0 +1,12 @@
+{
+  "idPrefix": "SF",
+  "language": "en",
+  "commands": {
+    "test": "npm test",
+    "lint": "npm run lint",
+    "typecheck": "npm run typecheck"
+  },
+  "definitionOfDone": [
+    "Skills, agents and documentation match the new behaviour"
+  ]
+}

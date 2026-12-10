@@ -1,6 +1,6 @@
 # Software Factory — Roadmap
 
-> Status: draft · Last updated: 2026-12-07 · See [concept.md](concept.md) for the design.
+> Status: Phase 1 in acceptance · Last updated: 2026-12-10 · See [concept.md](concept.md) for the design.
 
 Each phase ends with explicit exit criteria. A phase is complete only when all of them are met.
 
@@ -11,9 +11,11 @@ Each phase ends with explicit exit criteria. A phase is complete only when all o
 Deliverables:
 - Plugin skeleton (`.claude-plugin/marketplace.json`, `plugin/.claude-plugin/plugin.json`), installable locally
 - Story templates (User Story, Tech Story, Bug) and the story file format
-- `factory.config.yaml` schema with defaults (commands, limits, DoR, DoD)
+- `factory.config.json` schema with defaults (commands, limits, DoR, DoD)
 - Role agents: PO, Architect, Developer, Reviewer, QA
-- Skills: `/story`, `/refine`, `/approve`, `/plan`, `/implement`, `/review`, `/qa`, `/backlog`
+- CLI that enforces the workflow: states, DoR, DoD, retry limits
+- Skills: `/factory:story`, `refine`, `approve`, `plan`, `implement`, `review`, `qa`, `backlog`
+- Git workflow: story branch, commits per task, PR via `gh`
 - The factory's own backlog in `backlog/`, with the remaining roadmap items as stories
 
 Exit criteria:
@@ -27,12 +29,11 @@ Exit criteria:
 **Goal:** One approved story runs to a green pull request without intervention.
 
 Deliverables:
-- `/factory-run` orchestrator
-- Retry limits for review and QA loops
+- `/factory:run` orchestrator
+- Hook that guards the human gates
 - Token tracking: hooks write events, actuals are written to the story
-- Token forecast in `/refine`, hard budget in `/factory-run`
-- `blocked` state with escalation notes
-- Git workflow: story branch, commits per task, PR via `gh`
+- Hard token budget
+- Automatic `blocked` state with escalation notes
 
 Exit criteria (= the agreed success criterion):
 - [ ] A real story from the factory's own backlog runs from `ready` to an open, green PR with no human input
@@ -49,7 +50,7 @@ Deliverables:
 - Web UI: Board, Live activity, Tokens, History and metrics, "Waiting for you"
 
 Exit criteria:
-- [ ] While `/factory-run` is active, the board shows the active agent and story within ~1 second
+- [ ] While `/factory:run` is active, the board shows the active agent and story within ~1 second
 - [ ] Stories waiting for the human are clearly highlighted
 - [ ] Token actual vs. forecast is visible per story and role
 - [ ] At least half of the dashboard stories were implemented by the factory itself
@@ -59,7 +60,7 @@ Exit criteria:
 **Goal:** The factory improves itself under human control and works beyond this repository.
 
 Candidates (each becomes a story in the backlog first):
-- Retro agent and `/retro`: reports and draft Tech Stories after each done story
+- Retro agent and `/factory:retro`: reports and draft Tech Stories after each done story
 - Forecast calibration from historical actuals
 - Validation on a separate sample project
 - Parallel processing of several stories (worktrees, WIP limit, dependencies)

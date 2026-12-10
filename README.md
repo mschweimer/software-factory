@@ -6,7 +6,58 @@ Software Factory maps a complete agile development process — backlog, refineme
 
 ## Status
 
-Early concept phase. Nothing is usable yet.
+Phase 1 of the [roadmap](docs/roadmap.md): every process step works as a skill you start yourself. The automatic run and the dashboard follow.
+
+## Installation
+
+You need [Claude Code](https://claude.com/claude-code), Git, Node 22.24, 24.24 or 26.15 (or a later release of one of these lines; the factory refuses versions with known vulnerabilities), and the [GitHub CLI](https://cli.github.com/) (signed in, to open pull requests). In the project you want to develop:
+
+```
+claude plugin marketplace add mschweimer/software-factory
+claude plugin install factory@software-factory --scope project
+```
+
+Start a new Claude Code session and run `/factory:story`. It sets up the project on first use.
+
+## Usage
+
+| Step | Command | What happens |
+|---|---|---|
+| 1 | `/factory:story <idea>` | You work out a story in dialog |
+| 2 | `/factory:refine <id>` | Agents add criteria, questions and a forecast; you answer the questions |
+| 3 | `/factory:approve <id>` | **You approve the story** |
+| 4 | `/factory:plan <id>` | The Architect plans on a new branch |
+| 5 | `/factory:implement <id>` | The Developer implements it with tests |
+| 6 | `/factory:review <id>` | The Reviewer approves or requests changes |
+| 7 | `/factory:qa <id>` | QA verifies every criterion and opens a pull request |
+| 8 | | **You merge the pull request** |
+
+`/factory:backlog` shows all stories and what is waiting for you. After refining, push `main` yourself: the factory never does.
+
+## Configuration
+
+`factory.config.json` in your project. All fields are optional, apart from `commands`.
+
+| Field | Meaning | Default |
+|---|---|---|
+| `idPrefix` | Prefix of story ids. Do not change it once stories exist. | `"SF"` |
+| `language` | Language of stories, documentation, code and commits | `"en"` |
+| `commands` | Checks that must pass before a story is done, as name and command. `null` switches one off. | |
+| `limits.reviewRetries`, `limits.qaRetries` | How often review or QA may send a story back | `3` |
+| `limits.splitThresholdTokens` | A story with a higher forecast must be split | `1500000` |
+| `git.branchPrefix` | Prefix of story branches | `"story/"` |
+| `git.baseBranch` | Branch that stories start from and are merged into | `"main"` |
+| `definitionOfReady`, `definitionOfDone` | Extra criteria in plain text, judged by agents | `[]` |
+
+## Development
+
+```
+npm install
+npm test
+npm run typecheck
+npm run lint
+claude --plugin-dir ./plugin
+```
 
 ## Documentation
 
@@ -19,7 +70,7 @@ Early concept phase. Nothing is usable yet.
 - **Two human gates.** You approve a story after refinement and merge its pull request. Everything in between runs unattended.
 - **Independent roles.** Product Owner, Architect, Developer, Reviewer, QA and Retro run as separate agents with separate context.
 - **Bounded autonomy.** Retry limits and a token budget per story; when a limit is hit, the story is escalated to you.
-- **Manual or automatic.** Every step is a skill you can run yourself. `/factory-run` chains them together.
+- **Manual or automatic.** Every step is a skill you can run yourself. `/factory:run` will chain them together (Phase 2).
 - **Distributed as a Claude Code plugin** and configured per project.
 
 ## License

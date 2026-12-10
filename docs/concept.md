@@ -1,6 +1,6 @@
 # Software Factory — Concept
 
-> Status: draft · Last updated: 2026-12-07
+> Status: Phase 1 implemented · Last updated: 2026-12-10
 
 ## 1. Vision
 
@@ -42,9 +42,10 @@ Every process step also exists as a **skill that can be triggered manually**, so
 2. **Humans decide at two gates — and only there.** Story approval after refinement, and merging the pull request. Everything between runs unattended.
 3. **Separated roles, separated context.** Each role is its own agent with its own instructions, tool permissions and fresh context. The Reviewer and QA never share context with the Developer, which keeps their judgement independent.
 4. **Bounded autonomy.** Every loop has a retry limit and every story a token budget. When a limit is hit, the story is blocked and escalated — the factory never loops silently.
-5. **Manual first, automated second.** The orchestrator only chains skills that also work on their own.
-6. **Framework, not project.** Nothing project-specific is hard-coded. Test commands, quality gates, budgets and limits come from a configuration file in the target project.
-7. **English artifacts.** Stories, documentation, code, comments and commits are written in English.
+5. **Rules in code, content from agents.** A small CLI owns status, log and gates. Agents write the content. Otherwise the gates would be no more than a request in a prompt.
+6. **Manual first, automated second.** The orchestrator only chains skills that also work on their own.
+7. **Framework, not project.** Nothing project-specific is hard-coded. Test commands, quality gates, budgets and limits come from a configuration file in the target project.
+8. **English artifacts.** Stories, documentation, code, comments and commits are written in English by default (`language` in the configuration).
 
 ## 4. Process overview
 
@@ -52,39 +53,41 @@ Every process step also exists as a **skill that can be triggered manually**, so
 
 ```mermaid
 stateDiagram-v2
-    [*] --> draft: /story (dialog with PO)
-    draft --> refinement: /refine
-    refinement --> awaiting_approval: DoR met, forecast set
-    awaiting_approval --> refinement: human answers questions / requests changes
-    awaiting_approval --> ready: human approves (GATE 1)
-    ready --> planning: /factory-run picks story
-    planning --> in_progress
-    in_progress --> review
+    [*] --> draft: /factory:story
+    draft --> refinement: /factory:refine
+    refinement --> awaiting_approval: Definition of Ready met
+    awaiting_approval --> refinement: human requests changes
+    awaiting_approval --> ready: /factory:approve (GATE 1)
+    ready --> refinement: human requests changes
+    ready --> planning: /factory:plan, creates the branch
+    planning --> in_progress: tasks written
+    in_progress --> review: tasks done and committed
     review --> in_progress: changes requested
     review --> qa: approved
     qa --> in_progress: QA failed
-    qa --> awaiting_merge: DoD met, PR opened
+    qa --> awaiting_merge: Definition of Done met, PR opened
+    awaiting_merge --> in_progress: human requests changes
     awaiting_merge --> done: human merges PR (GATE 2)
     planning --> blocked
     in_progress --> blocked
     review --> blocked
     qa --> blocked
     blocked --> refinement: human resolves
-    blocked --> ready: human resolves
+    blocked --> ready: /factory:approve
     done --> [*]
 ```
 
 | State | Meaning | Acting role |
 |---|---|---|
 | `draft` | Story captured in dialog, not yet refined | PO |
-| `refinement` | Technical analysis, open questions, acceptance criteria, forecast | PO, Architect |
-| `awaiting-approval` | Waiting for the human to answer questions and approve | **Human** |
+| `refinement` | Technical analysis, open questions (answered by the human), acceptance criteria, forecast | PO, Architect |
+| `awaiting-approval` | Definition of Ready met, waiting for the human to approve | **Human** |
 | `ready` | Approved, Definition of Ready met, queued by priority | — |
 | `planning` | Technical approach and task breakdown | Architect |
 | `in-progress` | Implementation on the story branch | Developer |
 | `review` | Code review against plan, conventions and acceptance criteria | Reviewer |
 | `qa` | Tests, Gherkin verification, static analysis | QA |
-| `awaiting-merge` | Pull request open, Definition of Done met | **Human** |
+| `awaiting-merge` | Definition of Done met, pull request open | **Human** |
 | `done` | Pull request merged | Retro (afterwards) |
 | `blocked` | A limit was hit or a decision is needed | **Human** |
 
@@ -92,14 +95,14 @@ stateDiagram-v2
 
 | Agile practice | Factory equivalent |
 |---|---|
-| Writing user stories | `/story` — interactive dialog with the PO agent |
-| Backlog refinement | `/refine` — PO and Architect clarify, write Gherkin criteria, raise questions, forecast tokens |
+| Writing user stories | `/factory:story` — interactive dialog in the PO role |
+| Backlog refinement | `/factory:refine` — PO and Architect write Gherkin criteria, raise questions, forecast tokens |
 | Estimation | Token forecast (see §8) instead of story points |
-| Sprint planning | Per-story planning (Kanban), `/plan` |
-| Implementation | `/implement` |
-| Code review | `/review` by an independent Reviewer agent |
-| QA / testing | `/qa` by an independent QA agent |
-| Retrospective | `/retro` — improvement proposals, decided by the human |
+| Sprint planning | `/factory:plan` — per story (Kanban) |
+| Implementation | `/factory:implement` |
+| Code review | `/factory:review` by an independent Reviewer agent |
+| QA / testing | `/factory:qa` by an independent QA agent |
+| Retrospective | `/factory:retro` (Phase 4) — improvement proposals, decided by the human |
 
 ## 5. Backlog model
 
@@ -108,11 +111,11 @@ stateDiagram-v2
 ```
 backlog/
   stories/
-    SF-0001-backlog-file-format.md
-    SF-0002-refine-skill.md
+    SF-0001-greet-the-user.md
+    SF-0002-remember-the-name.md
   retro/
     2026-12-15-SF-0002.md
-factory.config.yaml
+factory.config.json
 ```
 
 The ID prefix (`SF`) is configurable per project. Priority is an explicit field, not the file order.
@@ -121,105 +124,126 @@ The ID prefix (`SF`) is configurable per project. Priority is an explicit field,
 
 ````markdown
 ---
-id: SF-0002
-title: Refine skill
-type: user-story          # user-story | tech-story | bug
-status: awaiting-approval
-priority: 2               # lower = more important
-forecast_tokens: 400000
+id: SF-0001
+title: "Greet the user"
+type: user-story
+status: qa
+priority: 2
+forecast_tokens: 200000
 actual_tokens: 0
-branch: null
+branch: story/SF-0001-greet-the-user
 pr: null
-retries: { review: 0, qa: 0 }
+review_retries: 1
+qa_retries: 0
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 ## Story
-As a factory user I want to run `/refine` on a draft story
-so that open questions and acceptance criteria are worked out before planning.
+As a user I want to be greeted by name
+so that I know the app recognised me.
 
 ## Acceptance Criteria
 ```gherkin
-Scenario: Draft story gets refined
-  Given a story with status "draft"
-  When I run /refine SF-0002
-  Then the story contains Gherkin acceptance criteria
-  And open questions are listed under "Open Questions"
-  And the status is "awaiting-approval"
+Scenario: Known user is greeted
+  Given a user named "Ada"
+  When the app starts
+  Then it shows "Hello Ada"
 ```
 
 ## Open Questions
-- [ ] Q1: …  → Answer: …
+- [x] Q1: What about users without a name? → Answer: show "Hello"
 
 ## Technical Notes
 (Architect, during refinement)
 
+## Readiness
+- [x] (each `definitionOfReady` entry from the configuration)
+
 ## Plan
-(Architect, during planning — approach and task checklist)
-- [ ] T1: …
+(Architect: approach and tasks)
+- [x] T1: …
 
 ## Review
-(Reviewer — findings per round)
+### Round 1
+- **Blocking** `src/app.ts:42` — …
+
+**Verdict:** changes-requested
+
+### Round 2
+**Verdict:** approved
 
 ## QA Report
-(QA — per acceptance criterion: passed/failed + evidence)
+### Round 1
+- [x] Known user is greeted — ran the app as Ada, saw "Hello Ada"
+
+**Verdict:** passed
 
 ## Log
-- 2026-12-08 draft → refinement (PO)
+- 2026-12-08T09:14Z draft → refinement (Product Owner)
 ````
+
+`type` is `user-story`, `tech-story` or `bug`. `priority` 1 is the most important. The frontmatter is a flat subset of YAML with one field per line, so the CLI can read it without a library.
 
 Bugs additionally carry `## Steps to Reproduce`, `## Expected` and `## Actual`.
 
+A new round is opened by the CLI whenever a story enters review or QA. An old verdict can therefore never pass a later gate.
+
 ### 5.3 Definition of Ready and Definition of Done
 
-Both are configured per project in `factory.config.yaml` and checked by agents before the corresponding transition.
+Both are checked by the CLI and block the transition when they are not met. A project can add its own criteria in `factory.config.json`; agents judge those and tick them in the story file.
 
-Default **Definition of Ready**:
-- Story text follows the type template
-- At least one Gherkin scenario per acceptance criterion
-- No unanswered open questions
-- Token forecast set and below the split threshold
-- Approved by the human
+**Definition of Ready** (`refinement` → `awaiting-approval`, and again on approval):
+- Story text present; for bugs also reproduction steps, expected and actual behaviour
+- At least one Gherkin scenario, each with a unique name, a When and a Then
+- No open questions
+- Token forecast set and not above the split threshold
 
-Default **Definition of Done**:
-- All plan tasks checked
-- Reviewer approved
-- Every Gherkin scenario verified with evidence
-- Configured test, lint and type-check commands pass
-- Pull request opened, story file updated
+**Definition of Done** (`qa` → `awaiting-merge`):
+- All plan tasks ticked, everything committed
+- Latest review round approved
+- Latest QA round passed, with every scenario verified
+- Configured check commands pass
+- Pull request opened
 
 ## 6. Roles (agents)
 
-Each role is a Claude Code subagent defined in the plugin, with its own system prompt and a minimal tool set.
+Each role is a Claude Code subagent defined in the plugin, with its own system prompt and tool set.
 
-| Role | Responsibility | Writes | Tools (indicative) |
+| Role | Responsibility | Writes | Tools |
 |---|---|---|---|
-| **Product Owner** | Story dialog, user value, acceptance criteria, DoR check | Story, Acceptance Criteria, Open Questions | Read, Write (backlog only) |
-| **Architect** | Technical analysis, forecast, approach, task breakdown | Technical Notes, Plan, `forecast_tokens` | Read, Grep, Glob, Write (backlog only) |
-| **Developer** | Implements tasks and tests on the story branch | Code, tests, task checkboxes | Read, Write, Edit, Bash |
-| **Reviewer** | Reviews diff against plan, conventions and criteria | Review section | Read, Grep, Bash (read-only git) |
-| **QA** | Runs tests and static analysis, verifies each scenario | QA Report | Read, Bash |
-| **Retro** | Analyses finished stories, proposes improvements | `backlog/retro/*`, draft Tech Stories | Read, Write (backlog only) |
+| **Product Owner** | User value, acceptance criteria, readiness | Story, Acceptance Criteria, Open Questions | Read, Edit, Bash |
+| **Architect** | Technical analysis, forecast, approach, task breakdown | Technical Notes, Plan, `forecast_tokens` | Read, Edit, Bash |
+| **Developer** | Implements tasks and tests on the story branch | Code, tests, task checkboxes | Read, Edit, Write, Bash |
+| **Reviewer** | Reviews the diff against plan, conventions and criteria | Review | Read, Edit, Bash |
+| **QA** | Runs the checks, verifies each scenario | QA Report | Read, Edit, Bash |
+| **Retro** (Phase 4) | Analyses finished stories, proposes improvements | `backlog/retro/*`, draft Tech Stories | Read, Edit, Write, Bash |
+
+Two limits of Claude Code shape this:
+
+- **Subagents cannot ask the user questions.** The story dialog and the questions from refinement therefore run in the main conversation.
+- **An agent's write access cannot be limited to a folder.** Instead, from `planning` on, the CLI refuses to move a story while there are uncommitted changes outside `backlog/`.
 
 The **orchestrator** is not an agent with its own judgement. It is a skill that moves stories through the states, invokes the right role and enforces limits.
 
 ## 7. Skills
 
-All skills are part of the plugin and can be triggered manually. Plugin skills are namespaced in Claude Code (e.g. `/software-factory:refine`). The short names are used below.
+All skills are part of the plugin `factory`, so Claude Code prefixes them with `/factory:`.
 
 | Skill | Purpose | State transition |
 |---|---|---|
-| `/story` | Create a story in dialog with the PO | → `draft` |
-| `/refine <id>` | Refinement by PO + Architect | `draft` → `refinement` → `awaiting-approval` |
-| `/approve <id>` | Human approval (after answering questions) | `awaiting-approval` → `ready` |
-| `/plan <id>` | Approach and task breakdown | `ready` → `planning` → `in-progress` |
-| `/implement <id>` | Implement the plan on the story branch | `in-progress` → `review` |
-| `/review <id>` | Independent code review | `review` → `qa` or back to `in-progress` |
-| `/qa <id>` | Tests, Gherkin check, static analysis, open PR | `qa` → `awaiting-merge` or back to `in-progress` |
-| `/retro [<id>]` | Retrospective proposals | — |
-| `/backlog` | Show the backlog by status and priority | — |
-| `/factory-run` | Orchestrate the next `ready` story end to end | `ready` → `awaiting-merge` or `blocked` |
+| `/factory:story` | Create a story in dialog | → `draft` |
+| `/factory:refine <id>` | Refinement by PO and Architect, questions to the human | → `refinement` → `awaiting-approval` |
+| `/factory:approve <id>` | Human approval; Claude cannot start this skill itself | `awaiting-approval` → `ready` |
+| `/factory:plan <id>` | Story branch, approach and tasks | `ready` → `planning` → `in-progress` |
+| `/factory:implement <id>` | Implement the plan or fix findings | `in-progress` → `review` |
+| `/factory:review <id>` | Independent code review | `review` → `qa` or back to `in-progress` |
+| `/factory:qa <id>` | Tests, Gherkin check, static analysis, open PR | `qa` → `awaiting-merge` or back to `in-progress` |
+| `/factory:backlog` | Show the backlog, mark merged stories as done | `awaiting-merge` → `done` |
+| `/factory:run` (Phase 2) | Orchestrate the next `ready` story end to end | `ready` → `awaiting-merge` or `blocked` |
+| `/factory:retro` (Phase 4) | Retrospective proposals | — |
+
+Every process skill follows the same pattern: the CLI checks the starting state, a role agent works with fresh context, and the CLI checks the result, moves the story on and commits the story file.
 
 ## 8. Token forecast and budget
 
@@ -231,9 +255,9 @@ All skills are part of the plugin and can be triggered manually. Plugin skills a
 
 ## 9. Orchestration
 
-`/factory-run` performs one pass:
+`/factory:run` (Phase 2) performs one pass:
 
-1. Check `awaiting-merge` stories; mark merged PRs as `done` and trigger `/retro`.
+1. Check `awaiting-merge` stories; mark merged PRs as `done`.
 2. Pick the highest-priority `ready` story. Stop if there is none.
 3. Create branch `story/<id>-<slug>`.
 4. Run `plan` → `implement` → `review` → `qa`, each as a separate subagent with fresh context.
@@ -249,7 +273,8 @@ v1 runs interactively in a Claude Code session started by the human. Running hea
 - The Developer commits per task with conventional, English commit messages that reference the story ID.
 - QA opens the GitHub pull request with `gh`. The PR body links the story file and summarises the review and QA results.
 - **Merging is always done by the human.** Agents never merge and never push to `main`.
-- Story file updates made during a run are committed on the story branch and reach `main` with the PR.
+- New and refined stories have no branch yet. They are committed locally on `main`, and the human pushes them. `/factory:implement` stops while `main` has unpushed commits, because these would end up in the pull request.
+- From planning on, the story file is committed on the story branch and reaches `main` with the PR. `awaiting-merge` on `main` therefore proves that the PR was merged.
 
 ## 11. Escalation and failure handling
 
@@ -260,6 +285,8 @@ A story becomes `blocked` when:
 - a command fails in a way the agent cannot fix (e.g. missing tooling).
 
 The blocking agent writes an **escalation note** into the story's Log: what happened, what was tried, and the decision needed. The human resolves it and moves the story back to `refinement` or `ready`.
+
+**Known gap until Phase 2:** an agent could bypass the gates by running `approve` in a shell or by editing the frontmatter. While every step is started by hand, this would be noticed. A hook closes the gap before anything runs unattended (SF-0002).
 
 Notifications appear only in the dashboard ("waiting for you"). Until the dashboard exists (Phase 3), escalations are visible in the Claude Code session that started the run.
 
@@ -294,26 +321,32 @@ backlog/*.md ── file watcher ──┤
 
 ## 14. Configuration
 
-Example `factory.config.yaml` in a target project:
+`factory.config.json` in the target project. The [README](../README.md#configuration) explains every option.
 
-```yaml
-idPrefix: SF
-language: en
-commands:
-  test: npm test
-  lint: npm run lint
-  typecheck: npx tsc --noEmit
-limits:
-  reviewRetries: 3
-  qaRetries: 3
-  budgetFactor: 2.0          # stop at 200 % of forecast
-  splitThresholdTokens: 1500000
-git:
-  branchPrefix: story/
-  baseBranch: main
-definitionOfReady: [ ... ]
-definitionOfDone: [ ... ]
+```json
+{
+  "idPrefix": "SF",
+  "language": "en",
+  "commands": {
+    "test": "npm test",
+    "lint": "npm run lint",
+    "typecheck": "npx tsc --noEmit"
+  },
+  "limits": {
+    "reviewRetries": 3,
+    "qaRetries": 3,
+    "splitThresholdTokens": 1500000
+  },
+  "git": {
+    "branchPrefix": "story/",
+    "baseBranch": "main"
+  },
+  "definitionOfReady": [],
+  "definitionOfDone": []
+}
 ```
+
+The budget factor follows with the token budget in Phase 2.
 
 ## 15. Repository layout (this repository)
 
@@ -324,17 +357,15 @@ plugin/
   .claude-plugin/plugin.json
   agents/                  # role agents
   skills/                  # one folder per skill
-  hooks/                   # event hooks for metrics and dashboard
   templates/               # story templates, default config
-dashboard/                 # Node server + web UI
+  cli/                     # TypeScript CLI, run by Node directly: no build, no npm packages
+  hooks/                   # Phase 2: gate guard, metrics, dashboard events
+test/                      # tests of the CLI
+dashboard/                 # Phase 3: Node server + web UI
 backlog/                   # the factory's own backlog (dogfooding)
 docs/
-  concept.md
-  roadmap.md
-factory.config.yaml        # config for developing the factory itself
+factory.config.json        # config for developing the factory itself
 ```
-
-The exact plugin structure is verified against the current Claude Code plugin documentation in Phase 1.
 
 ## 16. Bootstrapping
 
@@ -360,6 +391,5 @@ The factory is its own pilot project, which creates a chicken-and-egg problem: i
 ## 18. Open questions
 
 - Exact source and format of token usage data (transcripts vs. hook payloads). To be verified in Phase 2.
-- Whether `/factory-run` processes one story per call or continues until the queue is empty.
-- Plugin name and the resulting skill namespace.
+- Whether `/factory:run` processes one story per call or continues until the queue is empty.
 - Dashboard UI framework (e.g. React + Vite, or lighter).

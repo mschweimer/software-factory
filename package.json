@@ -1,0 +1,23 @@
+{
+  "name": "software-factory",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": "^22.24.0 || ^24.24.0 || >=26.15.0"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\"",
+    "lint": "biome check",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  },
+  "volta": {
+    "node": "26.15.0"
+  }
+}
