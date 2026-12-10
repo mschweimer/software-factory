@@ -3,13 +3,13 @@ name: story
 description: "Software Factory: write a new story for the project's factory backlog in dialog with the user. Use when the user runs /factory:story or asks for a new story, bug or tech story in the factory backlog."
 argument-hint: "<idea>"
 allowed-tools:
-  - Bash(node "${CLAUDE_PLUGIN_ROOT}/cli/main.ts" *)
-  - PowerShell(node "${CLAUDE_PLUGIN_ROOT}/cli/main.ts" *)
+  - Bash(node "${CLAUDE_PLUGIN_ROOT}/cli/factory.js" *)
+  - PowerShell(node "${CLAUDE_PLUGIN_ROOT}/cli/factory.js" *)
 ---
 
 # Write a story
 
-`factory` below stands for `node "${CLAUDE_PLUGIN_ROOT}/cli/main.ts"`. Write that command out in full every time: permission checks reject shell variables, functions and aliases. Run it in the project root. When it refuses something, it says why: fix the cause or tell the user, but never edit the status, the Log or other frontmatter by hand. Talk to the user in their language.
+`factory` below stands for `node "${CLAUDE_PLUGIN_ROOT}/cli/factory.js"`. Write that command out in full every time: permission checks reject shell variables, functions and aliases. Run it in the project root. When it refuses something, it says why: fix the cause or tell the user, but never edit the status, the Log or other frontmatter by hand. Talk to the user in their language.
 
 The idea: $ARGUMENTS
 

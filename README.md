@@ -10,7 +10,7 @@ Phase 1 of the [roadmap](docs/roadmap.md): every process step works as a skill y
 
 ## Installation
 
-You need [Claude Code](https://claude.com/claude-code), Git, Node 22.18 or newer, and the [GitHub CLI](https://cli.github.com/) (signed in, to open pull requests). In the project you want to develop:
+You need [Claude Code](https://claude.com/claude-code), Git, Node 22.24, 24.24 or 26.15 (or a later release of one of these lines; the factory refuses versions with known vulnerabilities), and the [GitHub CLI](https://cli.github.com/) (signed in, to open pull requests). In the project you want to develop:
 
 ```
 claude plugin marketplace add mschweimer/software-factory

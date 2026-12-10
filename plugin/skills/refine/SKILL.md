@@ -3,13 +3,13 @@ name: refine
 description: "Software Factory process step: refine a backlog story until it is ready for approval. Use when the user runs /factory:refine or asks to refine a story by its id."
 argument-hint: "<story id>"
 allowed-tools:
-  - Bash(node "${CLAUDE_PLUGIN_ROOT}/cli/main.ts" *)
-  - PowerShell(node "${CLAUDE_PLUGIN_ROOT}/cli/main.ts" *)
+  - Bash(node "${CLAUDE_PLUGIN_ROOT}/cli/factory.js" *)
+  - PowerShell(node "${CLAUDE_PLUGIN_ROOT}/cli/factory.js" *)
 ---
 
 # Refine a story
 
-`factory` below stands for `node "${CLAUDE_PLUGIN_ROOT}/cli/main.ts"`. Write that command out in full every time: permission checks reject shell variables, functions and aliases. Run it in the project root. When it refuses something, it says why: fix the cause or tell the user, but never edit the status, the Log or other frontmatter by hand. Talk to the user in their language.
+`factory` below stands for `node "${CLAUDE_PLUGIN_ROOT}/cli/factory.js"`. Write that command out in full every time: permission checks reject shell variables, functions and aliases. Run it in the project root. When it refuses something, it says why: fix the cause or tell the user, but never edit the status, the Log or other frontmatter by hand. Talk to the user in their language.
 
 Story: $0
 
