@@ -1,0 +1,30 @@
+# Software Factory configuration for this project.
+
+# Prefix of story ids, e.g. SF-0001. Do not change it once stories exist.
+idPrefix: SF
+
+# Language of stories, documentation, code and commits.
+language: en
+
+# Checks that must pass before a story is done. Add your own names if needed,
+# and set a check to null to switch it off on purpose.
+commands:
+  test: npm test
+  lint: npm run lint
+  typecheck: npx tsc --noEmit
+
+limits:
+  # How often review or QA may send a story back before it counts as blocked.
+  reviewRetries: 3
+  qaRetries: 3
+  # A story with a higher token forecast must be split.
+  splitThresholdTokens: 1500000
+
+git:
+  branchPrefix: story/
+  baseBranch: main
+
+# Extra criteria in plain text, on top of the built-in ones. Agents judge them
+# and tick them in the story file.
+definitionOfReady: []
+definitionOfDone: []
