@@ -39,7 +39,7 @@ claude plugin update factory@software-factory
 | 7 | `/factory:qa <id>` | QA verifies every criterion and opens a pull request |
 | 8 | | **You merge the pull request** |
 
-`/factory:backlog` shows all stories and what is waiting for you. After refining, push `main` yourself: the factory never does.
+`/factory:backlog` shows all stories and what is waiting for you. Name statuses or types to see only those, for example `/factory:backlog draft bug` for the bugs in `draft`. After refining, push `main` yourself: the factory never does.
 
 ## Configuration
 
