@@ -2,7 +2,7 @@
 id: SF-0001
 title: "Filter the backlog list by status and type"
 type: user-story
-status: in-progress
+status: review
 priority: 1
 forecast_tokens: 500000
 actual_tokens: 0
@@ -11,7 +11,7 @@ pr: null
 review_retries: 0
 qa_retries: 0
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 ## Story
@@ -266,8 +266,8 @@ In `list()`, refuse bad input before any story is loaded, then filter after `act
 Sorting, grouping, counting and the JSON output stay as they are and work on the filtered stories.
 `plugin/cli/model.ts`, `gates.ts` and the other commands do not change.
 
-- [ ] T1: `factory list` filters by `--status` and `--type`
-- [ ] T2: `/factory:backlog` passes names on as filters, and the documentation says so
+- [x] T1: `factory list` filters by `--status` and `--type`
+- [x] T2: `/factory:backlog` passes names on as filters, and the documentation says so
 
 **T1: CLI, help and tests** (`plugin/cli/commands.ts`, `test/helpers.ts`, `test/workflow.test.ts`)
 
@@ -314,6 +314,8 @@ Sorting, grouping, counting and the JSON output stay as they are and work on the
 
 ## Review
 
+### Round 1
+
 ## QA Report
 
 ## Log
@@ -324,3 +326,4 @@ Sorting, grouping, counting and the JSON output stay as they are and work on the
 - 2026-12-10T21:59Z awaiting-approval → ready (Human)
 - 2026-12-10T22:00Z ready → planning (Architect)
 - 2026-12-10T22:02Z planning → in-progress (Architect)
+- 2026-12-11T22:14Z in-progress → review (Developer)
