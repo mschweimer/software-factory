@@ -6,13 +6,11 @@ import {
   isTicked,
   latestRound,
   openRound,
-  parseStory,
   scenarios,
   section,
-  serializeStory,
-  slugify,
   verdict,
-} from "../plugin/cli/story.ts";
+} from "../plugin/cli/sections.ts";
+import { parseStory, serializeStory, slugify } from "../plugin/cli/story.ts";
 import { GHERKIN } from "./helpers.ts";
 
 const TEXT = `---

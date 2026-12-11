@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { STATES, TRANSITIONS, TYPES } from "../plugin/cli/model.ts";
-import { section } from "../plugin/cli/story.ts";
+import { section } from "../plugin/cli/sections.ts";
 import { GHERKIN, makeReady, NODE, type Project, project, reachQa, startStory } from "./helpers.ts";
 
 /** The refusal of a bad filter value: it names the option and every value it allows. */

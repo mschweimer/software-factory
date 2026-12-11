@@ -368,6 +368,12 @@ plugin/
   skills/                  # one folder per skill
   templates/               # story templates, default config
   cli/                     # TypeScript CLI, run by Node directly: no build, no npm packages
+    commands.ts            #   dispatches a command line to its handler
+    commands/              #   the commands: arguments, branches, files, output
+    story.ts, sections.ts, #   the domain: story format, states, gates, moves;
+    gates.ts, lifecycle.ts #   no file system, git or processes
+    backlog.ts, git.ts,    #   the details: story files, git, check commands
+    checks.ts
   hooks/                   # Phase 2: gate guard, metrics, dashboard events
 test/                      # tests of the CLI
 dashboard/                 # Phase 3: Node server + web UI

@@ -10,9 +10,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
+import { saveStory } from "../plugin/cli/backlog.ts";
 import { run } from "../plugin/cli/commands.ts";
 import type { State } from "../plugin/cli/model.ts";
-import { appendToSection, parseStory, type Story, saveStory } from "../plugin/cli/story.ts";
+import { appendToSection } from "../plugin/cli/sections.ts";
+import { parseStory, type Story } from "../plugin/cli/story.ts";
 
 export interface Project {
   dir: string;

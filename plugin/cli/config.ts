@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { Refusal } from "./model.ts";
+import { isIdPrefix, Refusal } from "./model.ts";
 
 export const CONFIG_FILE = "factory.config.json";
 
@@ -18,7 +18,7 @@ export interface Config {
   principles: string[];
 }
 
-export const DEFAULTS: Config = {
+const DEFAULTS: Config = {
   idPrefix: "SF",
   language: "en",
   commands: {},
@@ -53,10 +53,17 @@ export function loadConfig(root: string): Config {
 }
 
 export function parseConfig(raw: Record<string, unknown>): Config {
-  const problems: string[] = [];
-  for (const key of Object.keys(raw)) {
-    if (!(key in DEFAULTS)) problems.push(`unknown key "${key}"`);
-  }
+  const problems = Object.keys(raw)
+    .filter((key) => !(key in DEFAULTS))
+    .map((key) => `unknown key "${key}"`);
+  const config = withDefaults(raw, problems);
+  problems.push(...invalidValues(config));
+  if (problems.length > 0) throw new Refusal(`${CONFIG_FILE}: ${problems.join("; ")}`);
+  return config;
+}
+
+/** Fills in the defaults; values of the wrong shape are reported and replaced by them. */
+function withDefaults(raw: Record<string, unknown>, problems: string[]): Config {
   const section = <K extends "limits" | "git" | "commands">(key: K): Config[K] => {
     const value = raw[key] ?? {};
     if (typeof value !== "object" || Array.isArray(value)) {
@@ -75,7 +82,7 @@ export function parseConfig(raw: Record<string, unknown>): Config {
   };
   const text = (key: "idPrefix" | "language"): string => String(raw[key] ?? DEFAULTS[key]);
 
-  const config: Config = {
+  return {
     idPrefix: text("idPrefix"),
     language: text("language"),
     commands: section("commands"),
@@ -85,8 +92,11 @@ export function parseConfig(raw: Record<string, unknown>): Config {
     definitionOfDone: list("definitionOfDone"),
     principles: list("principles"),
   };
+}
 
-  if (!/^[A-Z][A-Z0-9]*$/.test(config.idPrefix)) {
+function invalidValues(config: Config): string[] {
+  const problems: string[] = [];
+  if (!isIdPrefix(config.idPrefix)) {
     problems.push(`"idPrefix" must be upper-case letters and digits, e.g. SF`);
   }
   for (const [name, value] of Object.entries(config.limits)) {
@@ -106,6 +116,5 @@ export function parseConfig(raw: Record<string, unknown>): Config {
       problems.push(`"commands.${name}" must be a command, or null to switch it off`);
     }
   }
-  if (problems.length > 0) throw new Refusal(`${CONFIG_FILE}: ${problems.join("; ")}`);
-  return config;
+  return problems;
 }
