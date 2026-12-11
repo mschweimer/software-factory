@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
-import { STATES, TRANSITIONS } from "../plugin/cli/model.ts";
+import { type TestContext, test } from "node:test";
+import { STATES, TRANSITIONS, TYPES } from "../plugin/cli/model.ts";
 import { section } from "../plugin/cli/story.ts";
-import { GHERKIN, makeReady, NODE, project, reachQa, startStory } from "./helpers.ts";
+import { GHERKIN, makeReady, NODE, type Project, project, reachQa, startStory } from "./helpers.ts";
+
+/** The refusal of a bad filter value: it names the option and every value it allows. */
+const allowed = (option: string, values: readonly string[], value: string) =>
+  new RegExp(`: ${option} must be one of ${values.join(", ")}, not "${value}"$`);
 
 test("a story runs from draft to done", (t) => {
   const p = project(t);
@@ -264,6 +268,92 @@ test("the list shows started stories with their real state", (t) => {
   assert.equal(JSON.parse(p.factory("list", "--json"))[0].status, "planning");
 });
 
+/** SF-0001 user-story draft, SF-0002 bug draft, SF-0003 bug ready, SF-0004 tech-story blocked. */
+function filterBacklog(t: TestContext): Project {
+  const p = project(t);
+  p.factory("new", "--type", "bug", "--title", "Crash on start");
+  p.factory("new", "--type", "bug", "--title", "Wrong colour");
+  p.factory("new", "--type", "tech-story", "--title", "Faster build");
+  p.force("ready", "SF-0003");
+  p.force("blocked", "SF-0004");
+  p.git("add", "-A");
+  p.git("commit", "--quiet", "-m", "backlog");
+  return p;
+}
+
+const listed = (output: string) => output.match(/SF-\d{4}/g) ?? [];
+
+test("the list filters by status and type", (t) => {
+  const p = filterBacklog(t);
+  const list = (...args: string[]) => p.factory("list", ...args);
+
+  assert.equal(
+    list("--status", "draft"),
+    "draft (2)\n" +
+      "  SF-0001  P3  user-story  Greet the user\n" +
+      "  SF-0002  P3  bug         Crash on start",
+  );
+  assert.equal(
+    list("--type", "bug"),
+    "draft (1)\n" +
+      "  SF-0002  P3  bug         Crash on start\n" +
+      "ready (1)\n" +
+      "  SF-0003  P3  bug         Wrong colour",
+  );
+  assert.deepEqual(listed(list("--status", "draft", "--type", "bug")), ["SF-0002"]);
+  for (const [args, ids] of [
+    [
+      ["--status", "draft", "--status", "blocked"],
+      ["SF-0001", "SF-0002", "SF-0004"],
+    ],
+    [
+      ["--type", "user-story", "--type", "tech-story"],
+      ["SF-0001", "SF-0004"],
+    ],
+    [
+      ["--status", "draft", "--status", "ready", "--type", "bug"],
+      ["SF-0002", "SF-0003"],
+    ],
+    [[], ["SF-0001", "SF-0002", "SF-0003", "SF-0004"]],
+  ] as const) {
+    assert.deepEqual(listed(list(...args)), ids, args.join(" "));
+  }
+
+  const json = JSON.parse(list("--status", "draft", "--type", "bug", "--json"));
+  assert.deepEqual(
+    json.map((row: { id: string }) => row.id),
+    ["SF-0002"],
+  );
+  assert.equal(list("--status", "done"), "No story matches.");
+  assert.deepEqual(JSON.parse(list("--status", "done", "--json")), []);
+});
+
+test("the list filters a started story by its real status", (t) => {
+  const p = filterBacklog(t);
+  p.factory("start", "3");
+  p.factory("save", "3");
+  p.git("switch", "--quiet", "main");
+  assert.equal(p.story("SF-0003").meta.status, "ready");
+  assert.deepEqual(listed(p.factory("list", "--status", "planning")), ["SF-0003"]);
+  assert.deepEqual(listed(p.factory("list", "--status", "ready")), []);
+});
+
+test("an empty backlog stays empty under a filter", (t) => {
+  const p = project(t);
+  rmSync(p.story().file);
+  assert.equal(p.factory("list"), "The backlog is empty.");
+  assert.equal(p.factory("list", "--status", "done"), "The backlog is empty.");
+});
+
+test("help shows the list filters", (t) => {
+  const p = project(t);
+  const line = p
+    .factory("help")
+    .split("\n")
+    .find((text) => text.trim().startsWith("list "));
+  assert.match(line ?? "", /--status <status>.*--type <type>/);
+});
+
 test("stories get consecutive ids and init keeps existing files", (t) => {
   const p = project(t);
   assert.match(
@@ -299,6 +389,18 @@ test("bad input is refused", (t) => {
     [["expect", "1", "ready"], /is in state "draft"/],
     [["transition", "1", "refinement"], /Missing --by/],
     [["check", "1"], /"dor" or "dod"/],
+    [["list", "--status", "drafts"], allowed("--status", STATES, "drafts")],
+    [["list", "--status", "Draft"], allowed("--status", STATES, "Draft")],
+    [["list", "--status", ""], allowed("--status", STATES, "")],
+    [["list", "--status="], allowed("--status", STATES, "")],
+    [["list", "--type", "epic"], allowed("--type", TYPES, "epic")],
+    [["list", "--status", "draft", "--status", "drafts"], allowed("--status", STATES, "drafts")],
+    [["list", "bug"], /"bug"\. Filter with --status <status> and --type <type>/],
+    [["list", "draft", "--json"], /"draft"\. Filter with --status <status> and --type <type>/],
+    [
+      ["list", "--status", "blocked", "awaiting-merge"],
+      /"awaiting-merge"\. Filter with --status <status> and --type <type>/,
+    ],
   ] as const) {
     assert.throws(() => p.factory(...args), message, args.join(" "));
   }

@@ -43,7 +43,8 @@ export const USAGE = `Usage: factory <command>
 
   init [--prefix SF]                  Set up backlog and config in the current directory
   new --type <type> --title <title>   Create a draft story (${TYPES.join(", ")})
-  list [--json]                       Show the backlog
+  list [--status <status>]... [--type <type>]... [--json]
+                                      Show the backlog, filtered by status and type
   show <id>                           Story details as JSON
   expect <id> <state>...              Fail unless the story is in one of the states
   set <id> <field> <value>            Set forecast_tokens, priority or pr
@@ -152,9 +153,27 @@ function create(args: string[], { root, config }: Context): string {
 }
 
 function list(args: string[], { root, config }: Context): string {
-  const { values } = options(args, { json: { type: "boolean" } });
-  const stories = loadStories(root)
-    .map((story) => activeVersion(story, root, config))
+  const { values, positionals } = options(args, {
+    json: { type: "boolean" },
+    status: { type: "string", multiple: true },
+    type: { type: "string", multiple: true },
+  });
+  const [unexpected] = positionals;
+  if (unexpected !== undefined) {
+    throw new Refusal(
+      `Unexpected argument "${unexpected}". Filter with --status <status> and --type <type>, ` +
+        "each of which can be repeated.",
+    );
+  }
+  const statuses = oneOf("--status", values.status, STATES);
+  const types = oneOf("--type", values.type, TYPES);
+  // Filter after activeVersion: before it, a started story still reads "ready".
+  const all = loadStories(root).map((story) => activeVersion(story, root, config));
+  const stories = all
+    .filter(
+      ({ meta }) =>
+        (!statuses || statuses.includes(meta.status)) && (!types || types.includes(meta.type)),
+    )
     .sort(
       (a, b) =>
         STATES.indexOf(a.meta.status) - STATES.indexOf(b.meta.status) ||
@@ -168,7 +187,8 @@ function list(args: string[], { root, config }: Context): string {
     }));
     return JSON.stringify(rows, null, 2);
   }
-  if (stories.length === 0) return "The backlog is empty.";
+  if (all.length === 0) return "The backlog is empty.";
+  if (stories.length === 0) return "No story matches.";
   const lines: string[] = [];
   for (const state of STATES) {
     const inState = stories.filter((story) => story.meta.status === state);
@@ -451,7 +471,24 @@ function required(value: string | undefined, name: string): string {
   return value;
 }
 
-type OptionSpec = Record<string, { type: "string" | "boolean"; short?: string }>;
+/** Checks every value of an option, also an empty one. Undefined when the option is not given. */
+function oneOf<T extends string>(
+  option: string,
+  values: string[] | undefined,
+  allowed: readonly T[],
+): readonly string[] | undefined {
+  for (const value of values ?? []) {
+    if (!allowed.includes(value as T)) {
+      throw new Refusal(`${option} must be one of ${allowed.join(", ")}, not "${value}"`);
+    }
+  }
+  return values;
+}
+
+type OptionSpec = Record<
+  string,
+  { type: "string" | "boolean"; short?: string; multiple?: boolean }
+>;
 
 function options<T extends OptionSpec>(args: string[], spec: T) {
   try {
