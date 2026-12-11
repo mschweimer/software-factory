@@ -239,7 +239,7 @@ All skills are part of the plugin `factory`, so Claude Code prefixes them with `
 | `/factory:implement <id>` | Implement the plan or fix findings | `in-progress` → `review` |
 | `/factory:review <id>` | Independent code review | `review` → `qa` or back to `in-progress` |
 | `/factory:qa <id>` | Tests, Gherkin check, static analysis, open PR | `qa` → `awaiting-merge` or back to `in-progress` |
-| `/factory:backlog` | Show the backlog, mark merged stories as done | `awaiting-merge` → `done` |
+| `/factory:backlog [<status>\|<type>]...` | Show the backlog, filtered by the statuses and types named; mark merged stories as done | `awaiting-merge` → `done` |
 | `/factory:run` (Phase 2) | Orchestrate the next `ready` story end to end | `ready` → `awaiting-merge` or `blocked` |
 | `/factory:retro` (Phase 4) | Retrospective proposals | — |
 

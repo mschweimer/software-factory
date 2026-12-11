@@ -20,12 +20,12 @@ export interface Project {
   git: (...args: string[]) => string;
   write: (file: string, text: string) => void;
   /** The story file as it is on disk right now. */
-  story: () => Story;
-  edit: (change: (story: Story) => void) => void;
+  story: (id?: string) => Story;
+  edit: (change: (story: Story) => void, id?: string) => void;
   /** Writes text under a section heading. */
   fill: (section: string, text: string) => void;
   /** Forces a state without passing any gate. */
-  force: (state: State) => void;
+  force: (state: State, id?: string) => void;
 }
 
 /** A check command that always passes. */
@@ -38,13 +38,15 @@ export function project(t: TestContext, config: Record<string, unknown> = NODE):
   const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
   const factory = (...args: string[]) => run(args, dir);
   const write = (file: string, text: string) => writeFileSync(join(dir, file), text);
-  const file = () => {
+  const file = (id: string) => {
     const stories = join(dir, "backlog", "stories");
-    return join(stories, readdirSync(stories).sort()[0] as string);
+    const name = readdirSync(stories).find((entry) => entry.startsWith(`${id}-`));
+    if (!name) throw new Error(`No file for ${id}`);
+    return join(stories, name);
   };
-  const story = () => parseStory(readFileSync(file(), "utf8"), file());
-  const edit = (change: (story: Story) => void) => {
-    const current = story();
+  const story = (id = "SF-0001") => parseStory(readFileSync(file(id), "utf8"), file(id));
+  const edit = (change: (story: Story) => void, id?: string) => {
+    const current = story(id);
     change(current);
     saveStory(current);
   };
@@ -67,10 +69,10 @@ export function project(t: TestContext, config: Record<string, unknown> = NODE):
     story,
     edit,
     fill: (name, text) => edit((current) => appendToSection(current, name, text)),
-    force: (state) =>
+    force: (state, id) =>
       edit((current) => {
         current.meta.status = state;
-      }),
+      }, id),
   };
 }
 

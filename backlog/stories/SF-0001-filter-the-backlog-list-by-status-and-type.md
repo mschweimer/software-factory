@@ -2,16 +2,16 @@
 id: SF-0001
 title: "Filter the backlog list by status and type"
 type: user-story
-status: ready
+status: awaiting-merge
 priority: 1
 forecast_tokens: 500000
 actual_tokens: 0
-branch: null
-pr: null
+branch: story/SF-0001-filter-the-backlog-list-by-status-and-type
+pr: https://github.com/mschweimer/software-factory/pull/4
 review_retries: 0
 qa_retries: 0
 created: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 ## Story
@@ -259,9 +259,97 @@ the throwaway project and type the commands.
 
 <!-- Architect, during planning: approach, then tasks as "- [ ] T1: ..." -->
 
+The CLI does the filtering and checks every value; the skill only turns names into options. So the
+rules hold no matter how the list is called, and the skill does not need its own list of statuses.
+
+In `list()`, refuse bad input before any story is loaded, then filter after `activeVersion()`.
+Sorting, grouping, counting and the JSON output stay as they are and work on the filtered stories.
+`plugin/cli/model.ts`, `gates.ts` and the other commands do not change.
+
+- [x] T1: `factory list` filters by `--status` and `--type`
+- [x] T2: `/factory:backlog` passes names on as filters, and the documentation says so
+
+**T1: CLI, help and tests** (`plugin/cli/commands.ts`, `test/helpers.ts`, `test/workflow.test.ts`)
+
+- `OptionSpec` gets `multiple?: boolean`. `status` and `type` are string options with
+  `multiple: true`; `parseArgs` then types them as `string[] | undefined` (tried with `tsc`).
+- Any entry in `positionals` is refused with a message that names the argument and points to
+  `--status <status>` and `--type <type>`, and says that both can be repeated.
+- Every value is checked against `STATES` or `TYPES`, also the empty one. One small helper for both
+  options, worded like the message in `create()`:
+  `--status must be one of draft, refinement, ..., not "drafts"`.
+- A story is shown if each option is either not given or contains the story's value.
+- Text output: "The backlog is empty." only if there are no stories at all, "No story matches." if
+  the filter leaves none. `--json` keeps printing `[]` in both cases.
+- `USAGE`: `list [--status <status>]... [--type <type>]... [--json]` on one line, because the test
+  scenario looks at that line. It is too long for a description beside it, so the description goes
+  on the next line, indented to the column of the others.
+- `test/helpers.ts`: `story`, `edit` and `force` take an optional story id, with `SF-0001` as the
+  default, so existing tests stay as they are.
+- `test/workflow.test.ts`: a setup with the four stories of the Background, and tests for all CLI
+  scenarios ("Filter by status" to "Help mentions the filters"), with every row of the example
+  tables. The refused calls go into the table in "bad input is refused". Started story: commit the
+  Background, `start 3`, `save 3`, switch to `main`, as in "the list shows started stories with
+  their real state".
+
+**T2: skill and documentation** (`plugin/skills/backlog/SKILL.md`, `README.md`, `docs/concept.md`)
+
+- `argument-hint: "[<status>|<type>]..."` and a line `Filter: $ARGUMENTS` before the steps, like
+  "The idea: $ARGUMENTS" in `plugin/skills/story/SKILL.md`. An empty filter means the whole list.
+- Step 1 (`factory sync`) stays first. Step 2 becomes: run `factory list`, with one option for each
+  name in the filter. `user-story`, `tech-story` and `bug` become `--type <name>`, every other name
+  becomes `--status <name>`, spelled as the user typed it. Example: `draft bug` →
+  `factory list --status draft --type bug`.
+- If `factory list` refuses a name: tell the user that it is neither a status nor a type, name the
+  statuses from the message and the three types, show no stories and stop. Say explicitly not to
+  correct the name or to try again without it. Otherwise the general "fix the cause" in the
+  skill's introduction invites exactly that.
+- With a filter, show and mention only the stories in the output, also in the part about what is
+  waiting for the user. If none matches, say so.
+- `README.md` (line 42) and the table in `docs/concept.md` (line 242) mention the filter in a few
+  words, with an example in the README.
+- `npm test` cannot run a skill. Before committing, try the three skill scenarios (no name, `draft
+  bug`, `epic`) as in "Testing from the story branch", and check the `factory list` call as well as
+  the answer.
+
 ## Review
 
+### Round 1
+
+- **Note** `plugin/skills/backlog/SKILL.md:19` — the skill repeats the three types from `TYPES` in `plugin/cli/model.ts`, which decide whether a name becomes `--type` or `--status`. If a type is ever added, the skill sends it as `--status` and reports it as unknown until someone updates the line. A hint in `model.ts` next to `TYPES`, or a test that checks the skill mentions every type, would keep them in step.
+- **Note** `test/workflow.test.ts:391` — the refused calls only check the message. "Lists no stories" follows from the refusal coming before `loadStories`, which is fine today. An assertion on stdout would keep that true if the check moves later.
+
+**Verdict:** approved
+
 ## QA Report
+
+### Round 1
+
+Tested in a throwaway Git project with the four Background stories, running `node "<repo>/plugin/cli/factory.js"` from the story branch in Git Bash, and the skill in headless sessions with `--plugin-dir "<repo>/plugin"` (the `init` line showed the plugin `factory` loaded from the repository).
+
+- [x] Filter by status — `list --status draft` printed only SF-0001 and SF-0002 under "draft (2)"
+- [x] Filter by type — `list --type bug` printed SF-0002 under "draft (1)" and SF-0003 under "ready (1)", no SF-0001 or SF-0004
+- [x] Filter by status and type together — `list --status draft --type bug` printed only SF-0002
+- [x] Filter by several values — all three rows: SF-0001, SF-0002, SF-0004 / SF-0001, SF-0004 / SF-0002, SF-0003; also `--status=draft --type=bug` works
+- [x] No filter shows the whole backlog — `list` printed all four stories
+- [x] Filtered JSON output — `list --status draft --type bug --json` printed an array with only SF-0002
+- [x] Filter a started story by its real status — after `start 3`, `save 3` and switching back to `main` (file says `ready`), `--status planning` listed only SF-0003 (also in `--json`), `--status ready` printed "No story matches."
+- [x] No story matches — `list --status done` exited 0 with "No story matches."; on an empty backlog a filter still says "The backlog is empty."
+- [x] No story matches in JSON output — `list --status done --json` exited 0 with `[]`
+- [x] Invalid filter value is refused — `--status drafts`, `--status Draft`, `--status ""`, `--status=` and `--type epic` (also `--type ""`) each exited 1, printed nothing on stdout, and named the option with all allowed values
+- [x] One invalid value among valid ones is refused — `--status draft --status drafts` exited 1, nothing on stdout, message names --status and all statuses
+- [x] Value without an option is refused — `bug`, `draft --json` and `--status blocked awaiting-merge` each exited 1, nothing on stdout, message points to --status and --type; `-- --status draft` is refused the same way
+- [x] Help mentions the filters — `help` shows `list [--status <status>]... [--type <type>]... [--json]`
+- [x] Backlog skill filters by the names given — `bug` ran `list --type bug` and showed SF-0002 and SF-0003; `draft` ran `list --status draft` and showed SF-0001 and SF-0002; `draft bug` ran `list --status draft --type bug` and showed only SF-0002
+- [x] Backlog skill without a name works as today — ran plain `list`, showed all four, SF-0004 first under "Waiting for you" with its next step
+- [x] Backlog skill refuses an unknown name — `epic` ran `list --status epic`, was refused, the answer says `epic` is neither a status nor a type, lists statuses and types and shows no stories; `bug Draft` was refused the same way without correcting the case
+- [x] Skills, agents and documentation match the new behaviour — `plugin/skills/backlog/SKILL.md` has the argument hint and mapping, README.md line 42 and docs/concept.md line 242 describe the filter; the other `factory list` calls (story skill, architect agent) need no filter and still work
+
+Noted, not a failure: `--status` with no value at all is refused by `parseArgs` ("argument missing") without listing the allowed values, as the Technical Notes expect.
+
+Checks: test passed (39/39), lint passed, typecheck passed
+
+**Verdict:** passed
 
 ## Log
 
@@ -269,3 +357,8 @@ the throwaway project and type the commands.
 - 2026-12-10T21:48Z draft → refinement (Product Owner)
 - 2026-12-10T21:55Z refinement → awaiting-approval (Architect)
 - 2026-12-10T21:59Z awaiting-approval → ready (Human)
+- 2026-12-10T22:00Z ready → planning (Architect)
+- 2026-12-10T22:02Z planning → in-progress (Architect)
+- 2026-12-11T22:14Z in-progress → review (Developer)
+- 2026-12-11T22:16Z review → qa (Reviewer)
+- 2026-12-11T22:23Z qa → awaiting-merge (QA)
