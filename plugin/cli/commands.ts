@@ -215,6 +215,7 @@ function show(args: string[], { root, config }: Context): string {
         .map((box) => box.text),
       definitionOfReady: config.definitionOfReady,
       definitionOfDone: config.definitionOfDone,
+      principles: config.principles,
       commands: config.commands,
     },
     null,
@@ -320,7 +321,7 @@ function gateFor(story: Story, from: State, to: State, config: Config, root: str
     case "in-progress review":
       return tasksDone(story);
     case "review qa":
-      return reviewApproved(story);
+      return reviewApproved(story, config);
     case "review in-progress":
       return rejected(story, "Review");
     case "qa in-progress":

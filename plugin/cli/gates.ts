@@ -66,8 +66,14 @@ export function tasksDone(story: Story): Problems {
   ];
 }
 
-export function reviewApproved(story: Story): Problems {
-  return expectVerdict("Review", latestRound(story, "Review"), "approved");
+export function reviewApproved(story: Story, config: Config): Problems {
+  const round = latestRound(story, "Review");
+  const problems = expectVerdict("Review", round, "approved");
+  for (const principle of config.principles) {
+    if (!isTicked(round, principle))
+      problems.push(`Principle not ticked in the review round: ${principle}`);
+  }
+  return problems;
 }
 
 /** For sending a story back: the reviewer or QA must have written down why. */
@@ -108,7 +114,7 @@ export function commandsPass(config: Config, root: string): Problems {
 export function definitionOfDone(story: Story, config: Config, root: string): Problems {
   return [
     ...tasksDone(story),
-    ...reviewApproved(story),
+    ...reviewApproved(story, config),
     ...qaPassed(story, config),
     ...commandsPass(config, root),
   ];

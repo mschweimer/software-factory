@@ -14,6 +14,8 @@ export interface Config {
   /** Extra criteria, judged by an agent and ticked in the story file. */
   definitionOfReady: string[];
   definitionOfDone: string[];
+  /** Design rules for the code, each judged by the Reviewer in every review round. */
+  principles: string[];
 }
 
 export const DEFAULTS: Config = {
@@ -24,6 +26,7 @@ export const DEFAULTS: Config = {
   git: { branchPrefix: "story/", baseBranch: "main" },
   definitionOfReady: [],
   definitionOfDone: [],
+  principles: [],
 };
 
 /** Walks up from `cwd` to the directory holding factory.config.json. */
@@ -62,7 +65,7 @@ export function parseConfig(raw: Record<string, unknown>): Config {
     }
     return { ...DEFAULTS[key], ...value } as Config[K];
   };
-  const list = (key: "definitionOfReady" | "definitionOfDone"): string[] => {
+  const list = (key: "definitionOfReady" | "definitionOfDone" | "principles"): string[] => {
     const value = raw[key] ?? [];
     if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
       problems.push(`"${key}" must be a list of strings`);
@@ -80,6 +83,7 @@ export function parseConfig(raw: Record<string, unknown>): Config {
     git: section("git"),
     definitionOfReady: list("definitionOfReady"),
     definitionOfDone: list("definitionOfDone"),
+    principles: list("principles"),
   };
 
   if (!/^[A-Z][A-Z0-9]*$/.test(config.idPrefix)) {

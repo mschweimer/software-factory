@@ -55,6 +55,7 @@ claude plugin update factory@software-factory
 | `git.branchPrefix` | Prefix of story branches | `"story/"` |
 | `git.baseBranch` | Branch that stories start from and are merged into | `"main"` |
 | `definitionOfReady`, `definitionOfDone` | Extra criteria in plain text, judged by agents | `[]` |
+| `principles` | Design rules for the code in plain text. The Architect plans and the Developer writes along them; the Reviewer must tick each one before the factory accepts an approval. `factory init` writes rules for SOLID, Clean Code and KISS/YAGNI; shorten or rewrite them to fit your project. | `[]` |
 
 ## Development
 
@@ -76,6 +77,7 @@ claude --plugin-dir ./plugin
 - **Backlog as files.** Stories are Markdown files with YAML frontmatter in the repository.
 - **Two human gates.** You approve a story after refinement and merge its pull request. Everything in between runs unattended.
 - **Independent roles.** Product Owner, Architect, Developer, Reviewer, QA and Retro run as separate agents with separate context.
+- **Clean code by rule.** The Reviewer judges every change against your `principles`, by default SOLID, Clean Code and KISS/YAGNI. The factory accepts an approval only when each one is met.
 - **Bounded autonomy.** Retry limits and a token budget per story; when a limit is hit, the story is escalated to you.
 - **Manual or automatic.** Every step is a skill you can run yourself. `/factory:run` will chain them together (Phase 2).
 - **Distributed as a Claude Code plugin** and configured per project.

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { STATES, TRANSITIONS, TYPES } from "../plugin/cli/model.ts";
@@ -172,6 +172,54 @@ test("an old approval does not pass a new review round", (t) => {
   );
   assert.equal(p.story().meta.review_retries, 0);
   assert.equal(p.story().meta.qa_retries, 1);
+});
+
+test("an approval needs every principle ticked in the review round", (t) => {
+  const p = project(t, { ...NODE, principles: ["No duplication", "Small functions"] });
+  startStory(p);
+  p.fill("Plan", "- [x] T1: Greet");
+  p.factory("transition", "1", "in-progress", "--by", "Architect");
+  p.factory("transition", "1", "review", "--by", "Developer");
+  p.fill(
+    "Review",
+    "- [x] No duplication — reuses greet()\n- [ ] Small functions\n\n**Verdict:** approved",
+  );
+  const approve = () => p.factory("transition", "1", "qa", "--by", "Reviewer");
+  assert.throws(approve, (error: Error) => {
+    assert.match(error.message, /Principle not ticked in the review round: Small functions/);
+    assert.doesNotMatch(error.message, /No duplication/);
+    return true;
+  });
+  assert.equal(p.story().meta.status, "review");
+
+  p.edit((story) => {
+    story.body = story.body.replace(
+      "- [ ] Small functions",
+      "- [x] Small functions — one job each",
+    );
+  });
+  approve();
+  assert.equal(p.story().meta.status, "qa");
+});
+
+test("show lists the principles and init writes the standard ones", (t) => {
+  const p = project(t, { ...NODE, principles: ["Comments explain why, not what"] });
+  assert.deepEqual(JSON.parse(p.factory("show", "1")).principles, [
+    "Comments explain why, not what",
+  ]);
+
+  rmSync(join(p.dir, "factory.config.json"));
+  p.factory("init");
+  const written = JSON.parse(readFileSync(join(p.dir, "factory.config.json"), "utf8"));
+  for (const start of ["Single responsibility", "Dependency inversion", "Keep it simple"]) {
+    assert.ok(
+      written.principles.some((rule: string) => rule.startsWith(start)),
+      start,
+    );
+  }
+  // The factory develops itself along the same rules that it hands out.
+  const own = JSON.parse(readFileSync("factory.config.json", "utf8"));
+  assert.deepEqual(own.principles, written.principles);
 });
 
 test("a story is sent back only with a matching verdict", (t) => {
@@ -372,6 +420,8 @@ test("a broken configuration is refused", (t) => {
   assert.throws(() => p.factory("list"), /not valid JSON/);
   p.write("factory.config.json", "[]");
   assert.throws(() => p.factory("list"), /JSON object/);
+  p.write("factory.config.json", JSON.stringify({ ...NODE, principles: "SOLID" }));
+  assert.throws(() => p.factory("list"), /"principles" must be a list of strings/);
 });
 
 test("bad input is refused", (t) => {

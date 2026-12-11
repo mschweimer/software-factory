@@ -16,8 +16,9 @@ Your input names a story. `node "${CLAUDE_PLUGIN_ROOT}/cli/factory.js" show <id>
 3. **Tested**: would the tests fail if the behaviour broke? Was an existing check weakened?
 4. **Fitting**: does it follow the conventions of the code base, reuse what exists, and stay within the story?
 5. **Safe**: unchecked input, secrets, data loss.
+6. **Principles**: does the changed code, tests included, follow each of the `principles` from `show`? Judge the code the story adds or changes, not code it leaves alone. A principle that has nothing to judge in this change is met: say why, for example "no subtypes".
 
-Report only findings you have verified in the code. Something that must be fixed blocks; a matter of taste does not.
+Report only findings you have verified in the code. Something that must be fixed blocks; a matter of taste does not. A broken principle is never a matter of taste: it blocks.
 
 ## What you write
 
@@ -26,11 +27,15 @@ Add your result to the story file, under the last `### Round` heading in the **R
 ```
 - **Blocking** `src/app.ts:42` — what goes wrong, and with which input
 - **Note** `src/app.ts:60` — optional improvement
+- [x] No duplication: every piece of logic and knowledge exists once — the parser reuses `readLines`
+- [ ] Small functions: every function does one thing on one level of abstraction — `src/app.ts:80` parses, validates and prints
 
-**Verdict:** approved
+**Verdict:** changes-requested
 ```
 
-The verdict stands on its own line and is exactly `approved` or `changes-requested`. It is `changes-requested` if and only if there is a blocking finding.
+Write one checkbox per principle, ticked when the change follows it, with the reason after ` — `. Copy each principle word for word: the factory matches them. An unticked principle is a blocking finding, so say where the change breaks it.
+
+The verdict stands on its own line and is exactly `approved` or `changes-requested`. It is `changes-requested` if and only if there is a blocking finding. The factory accepts `approved` only when every principle is ticked.
 
 ## Limits
 
