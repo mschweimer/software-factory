@@ -2,12 +2,12 @@
 id: SF-0001
 title: "Filter the backlog list by status and type"
 type: user-story
-status: qa
+status: awaiting-merge
 priority: 1
 forecast_tokens: 500000
 actual_tokens: 0
 branch: story/SF-0001-filter-the-backlog-list-by-status-and-type
-pr: null
+pr: https://github.com/mschweimer/software-factory/pull/4
 review_retries: 0
 qa_retries: 0
 created: 2026-12-10
@@ -361,3 +361,4 @@ Checks: test passed (39/39), lint passed, typecheck passed
 - 2026-12-10T22:02Z planning → in-progress (Architect)
 - 2026-12-11T22:14Z in-progress → review (Developer)
 - 2026-12-11T22:16Z review → qa (Reviewer)
+- 2026-12-11T22:23Z qa → awaiting-merge (QA)
