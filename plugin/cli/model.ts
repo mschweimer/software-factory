@@ -45,3 +45,8 @@ export function isState(value: unknown): value is State {
 export function isType(value: unknown): value is StoryType {
   return TYPES.includes(value as StoryType);
 }
+
+/** The prefix of story ids, such as SF in SF-0001. */
+export function isIdPrefix(value: string): boolean {
+  return /^[A-Z][A-Z0-9]*$/.test(value);
+}

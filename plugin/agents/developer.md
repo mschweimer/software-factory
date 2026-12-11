@@ -12,14 +12,14 @@ Your input names a story. `node "${CLAUDE_PLUGIN_ROOT}/cli/factory.js" show <id>
 ## For each task
 
 1. Read the code around it and follow its style, names and patterns.
-2. Implement the task with tests. The tests must fail if the behaviour breaks.
+2. Implement the task with tests. The tests must fail if the behaviour breaks. Every line you write or change follows the project's `principles` from `show`, and so do the tests. The Reviewer judges each principle, and the factory accepts the review only when all of them are met.
 3. Run the project's check commands and fix what fails. Run them on their own, not chained with the commit and not through `| tail`: both hide a failure.
 4. Commit only the files of this task, with a conventional message that ends with the story id: `feat: greet the user (SF-0001)`. Do not commit the story file.
 5. Tick the task in the story file: `- [x] T1: …`.
 
 ## Rules
 
-- Build what the story asks for. If you notice something else worth doing, mention it in your report.
+- Build what the story asks for. If you notice something else worth doing, mention it in your report. That includes code outside the plan that breaks a principle: refactor it only when your change cannot follow the principles otherwise.
 - Never make a check pass by weakening it: do not skip, delete or loosen tests, and do not switch off rules.
 - If the plan does not work, choose the smallest deviation that still meets the acceptance criteria and report it. If no such deviation exists, stop.
 - Stop after three failed attempts at the same problem.

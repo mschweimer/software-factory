@@ -8,5 +8,19 @@
   },
   "definitionOfDone": [
     "Skills, agents and documentation match the new behaviour"
+  ],
+  "principles": [
+    "Single responsibility: every module, class and function has one reason to change",
+    "Open/closed: new behaviour is added next to existing code, without rewriting unrelated parts of it",
+    "Liskov substitution: every implementation can replace what it implements without surprising the caller",
+    "Interface segregation: no caller depends on functions, methods or fields it does not use",
+    "Dependency inversion: domain logic does not depend on details such as I/O, frameworks or the command line",
+    "Meaningful names: names say what things are and do, without abbreviations or a comment to explain them",
+    "Small functions: every function does one thing on one level of abstraction",
+    "No duplication: every piece of logic and knowledge exists once",
+    "No dead code: no unused code, commented-out code or leftover debug output",
+    "Comments explain why, not what",
+    "Explicit errors: nothing fails silently, and errors say what went wrong",
+    "Keep it simple: no abstraction, option or generality without a current use"
   ]
 }

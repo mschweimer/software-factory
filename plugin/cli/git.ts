@@ -43,6 +43,16 @@ export function changesOutsideBacklog(cwd: string): string[] {
     .filter(Boolean);
 }
 
+export function isModified(cwd: string, file: string): boolean {
+  return git(cwd, "status", "--porcelain", "--", file).trim() !== "";
+}
+
+/** Commits this one file and nothing else that is staged. */
+export function commitFile(cwd: string, file: string, message: string): void {
+  git(cwd, "add", "--", file);
+  git(cwd, "commit", "--quiet", "-m", message, "--", file);
+}
+
 /** Commits on `branch` that are not on its remote counterpart; null without a remote branch. */
 export function unpushedCommits(cwd: string, branch: string): number | null {
   const count = tryGit(cwd, "rev-list", "--count", `refs/remotes/origin/${branch}..${branch}`);
