@@ -1,6 +1,6 @@
 # Software Factory — Concept
 
-> Status: Phase 1 implemented · Last updated: 2026-12-10
+> Status: Phase 1 implemented · Last updated: 2026-12-11
 
 ## 1. Vision
 
@@ -46,6 +46,7 @@ Every process step also exists as a **skill that can be triggered manually**, so
 6. **Manual first, automated second.** The orchestrator only chains skills that also work on their own.
 7. **Framework, not project.** Nothing project-specific is hard-coded. Test commands, quality gates, budgets and limits come from a configuration file in the target project.
 8. **English artifacts.** Stories, documentation, code, comments and commits are written in English by default (`language` in the configuration).
+9. **Clean code by rule.** The Architect designs, the Developer writes and the Reviewer judges code against the project's `principles`: by default SOLID, Clean Code and, as a counterweight against over-engineering, KISS/YAGNI. The Reviewer judges every principle in its round, and the CLI approves a review only when each one is ticked. The factory's own CLI follows the same principles.
 
 ## 4. Process overview
 
@@ -167,6 +168,8 @@ Scenario: Known user is greeted
 ## Review
 ### Round 1
 - **Blocking** `src/app.ts:42` — …
+- [x] (each configured principle) — how the change meets it
+- [ ] (a principle the change breaks) — where and why
 
 **Verdict:** changes-requested
 
@@ -201,7 +204,7 @@ Both are checked by the CLI and block the transition when they are not met. A pr
 
 **Definition of Done** (`qa` → `awaiting-merge`):
 - All plan tasks ticked, everything committed
-- Latest review round approved
+- Latest review round approved, with every configured principle ticked
 - Latest QA round passed, with every scenario verified
 - Configured check commands pass
 - Pull request opened
@@ -215,7 +218,7 @@ Each role is a Claude Code subagent defined in the plugin, with its own system p
 | **Product Owner** | User value, acceptance criteria, readiness | Story, Acceptance Criteria, Open Questions | Read, Edit, Bash |
 | **Architect** | Technical analysis, forecast, approach, task breakdown | Technical Notes, Plan, `forecast_tokens` | Read, Edit, Bash |
 | **Developer** | Implements tasks and tests on the story branch | Code, tests, task checkboxes | Read, Edit, Write, Bash |
-| **Reviewer** | Reviews the diff against plan, conventions and criteria | Review | Read, Edit, Bash |
+| **Reviewer** | Reviews the diff against plan, conventions, criteria and principles | Review | Read, Edit, Bash |
 | **QA** | Runs the checks, verifies each scenario | QA Report | Read, Edit, Bash |
 | **Retro** (Phase 4) | Analyses finished stories, proposes improvements | `backlog/retro/*`, draft Tech Stories | Read, Edit, Write, Bash |
 
@@ -342,9 +345,15 @@ backlog/*.md ── file watcher ──┤
     "baseBranch": "main"
   },
   "definitionOfReady": [],
-  "definitionOfDone": []
+  "definitionOfDone": [],
+  "principles": [
+    "Single responsibility: every module, class and function has one reason to change",
+    "…"
+  ]
 }
 ```
+
+`principles` defaults to an empty list, so existing projects keep working unchanged. `factory init` writes the standard list of SOLID, Clean Code and KISS/YAGNI rules, one checkable rule per entry. A project shortens or rewrites the list: SOLID fits object-oriented code better than a small script.
 
 The budget factor follows with the token budget in Phase 2.
 
