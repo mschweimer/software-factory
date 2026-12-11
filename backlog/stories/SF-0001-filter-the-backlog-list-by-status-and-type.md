@@ -2,7 +2,7 @@
 id: SF-0001
 title: "Filter the backlog list by status and type"
 type: user-story
-status: review
+status: qa
 priority: 1
 forecast_tokens: 500000
 actual_tokens: 0
@@ -316,7 +316,14 @@ Sorting, grouping, counting and the JSON output stay as they are and work on the
 
 ### Round 1
 
+- **Note** `plugin/skills/backlog/SKILL.md:19` — the skill repeats the three types from `TYPES` in `plugin/cli/model.ts`, which decide whether a name becomes `--type` or `--status`. If a type is ever added, the skill sends it as `--status` and reports it as unknown until someone updates the line. A hint in `model.ts` next to `TYPES`, or a test that checks the skill mentions every type, would keep them in step.
+- **Note** `test/workflow.test.ts:391` — the refused calls only check the message. "Lists no stories" follows from the refusal coming before `loadStories`, which is fine today. An assertion on stdout would keep that true if the check moves later.
+
+**Verdict:** approved
+
 ## QA Report
+
+### Round 1
 
 ## Log
 
@@ -327,3 +334,4 @@ Sorting, grouping, counting and the JSON output stay as they are and work on the
 - 2026-12-10T22:00Z ready → planning (Architect)
 - 2026-12-10T22:02Z planning → in-progress (Architect)
 - 2026-12-11T22:14Z in-progress → review (Developer)
+- 2026-12-11T22:16Z review → qa (Reviewer)
