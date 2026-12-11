@@ -325,6 +325,32 @@ Sorting, grouping, counting and the JSON output stay as they are and work on the
 
 ### Round 1
 
+Tested in a throwaway Git project with the four Background stories, running `node "<repo>/plugin/cli/factory.js"` from the story branch in Git Bash, and the skill in headless sessions with `--plugin-dir "<repo>/plugin"` (the `init` line showed the plugin `factory` loaded from the repository).
+
+- [x] Filter by status — `list --status draft` printed only SF-0001 and SF-0002 under "draft (2)"
+- [x] Filter by type — `list --type bug` printed SF-0002 under "draft (1)" and SF-0003 under "ready (1)", no SF-0001 or SF-0004
+- [x] Filter by status and type together — `list --status draft --type bug` printed only SF-0002
+- [x] Filter by several values — all three rows: SF-0001, SF-0002, SF-0004 / SF-0001, SF-0004 / SF-0002, SF-0003; also `--status=draft --type=bug` works
+- [x] No filter shows the whole backlog — `list` printed all four stories
+- [x] Filtered JSON output — `list --status draft --type bug --json` printed an array with only SF-0002
+- [x] Filter a started story by its real status — after `start 3`, `save 3` and switching back to `main` (file says `ready`), `--status planning` listed only SF-0003 (also in `--json`), `--status ready` printed "No story matches."
+- [x] No story matches — `list --status done` exited 0 with "No story matches."; on an empty backlog a filter still says "The backlog is empty."
+- [x] No story matches in JSON output — `list --status done --json` exited 0 with `[]`
+- [x] Invalid filter value is refused — `--status drafts`, `--status Draft`, `--status ""`, `--status=` and `--type epic` (also `--type ""`) each exited 1, printed nothing on stdout, and named the option with all allowed values
+- [x] One invalid value among valid ones is refused — `--status draft --status drafts` exited 1, nothing on stdout, message names --status and all statuses
+- [x] Value without an option is refused — `bug`, `draft --json` and `--status blocked awaiting-merge` each exited 1, nothing on stdout, message points to --status and --type; `-- --status draft` is refused the same way
+- [x] Help mentions the filters — `help` shows `list [--status <status>]... [--type <type>]... [--json]`
+- [x] Backlog skill filters by the names given — `bug` ran `list --type bug` and showed SF-0002 and SF-0003; `draft` ran `list --status draft` and showed SF-0001 and SF-0002; `draft bug` ran `list --status draft --type bug` and showed only SF-0002
+- [x] Backlog skill without a name works as today — ran plain `list`, showed all four, SF-0004 first under "Waiting for you" with its next step
+- [x] Backlog skill refuses an unknown name — `epic` ran `list --status epic`, was refused, the answer says `epic` is neither a status nor a type, lists statuses and types and shows no stories; `bug Draft` was refused the same way without correcting the case
+- [x] Skills, agents and documentation match the new behaviour — `plugin/skills/backlog/SKILL.md` has the argument hint and mapping, README.md line 42 and docs/concept.md line 242 describe the filter; the other `factory list` calls (story skill, architect agent) need no filter and still work
+
+Noted, not a failure: `--status` with no value at all is refused by `parseArgs` ("argument missing") without listing the allowed values, as the Technical Notes expect.
+
+Checks: test passed (39/39), lint passed, typecheck passed
+
+**Verdict:** passed
+
 ## Log
 
 - 2026-12-10T21:03Z created (Product Owner)
