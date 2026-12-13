@@ -22,6 +22,19 @@ export function currentBranch(cwd: string): string {
   return git(cwd, "branch", "--show-current").trim();
 }
 
+/**
+ * The remote branch that a plain "git push" of `branch` updates, as push.default and the
+ * upstream decide, or null when git does not know one.
+ */
+export function pushTarget(cwd: string, branch: string): string | null {
+  const format = "--format=%(push:remotename) %(push)";
+  const [remote, ref = ""] = git(cwd, "for-each-ref", format, `refs/heads/${branch}`)
+    .trim()
+    .split(" ");
+  const prefix = `refs/remotes/${remote}/`;
+  return remote && ref.startsWith(prefix) ? ref.slice(prefix.length) : null;
+}
+
 export function branchExists(cwd: string, branch: string): boolean {
   return tryGit(cwd, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`) !== null;
 }

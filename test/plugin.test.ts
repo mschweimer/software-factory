@@ -76,9 +76,14 @@ test("the hook denies protected changes from the plugin folder on its own", (t) 
   assert.equal(decision(editConfig).permissionDecision, "deny", "found from cwd without env");
   assert.match(decision("not json", project).permissionDecisionReason, /could not check/);
 
-  const outside = hook(editConfig, elsewhere);
-  assert.equal(outside.status, 0, outside.stderr);
-  assert.equal(outside.stdout, "");
+  const pushBase = (cwd: string) =>
+    JSON.stringify({ tool_name: "Bash", tool_input: { command: "git push origin main" }, cwd });
+  assert.match(decision(pushBase(project), project).permissionDecisionReason, /pushes "main"/);
+  for (const stdin of [editConfig, pushBase(elsewhere)]) {
+    const outside = hook(stdin, elsewhere);
+    assert.equal(outside.status, 0, outside.stderr);
+    assert.equal(outside.stdout, "");
+  }
 });
 
 test("hooks.json runs the guard for every tool that changes files", () => {

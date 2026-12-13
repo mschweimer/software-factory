@@ -19,7 +19,7 @@ export interface Config {
   principles: string[];
 }
 
-const DEFAULTS: Config = {
+export const DEFAULTS: Config = {
   idPrefix: "SF",
   language: "en",
   commands: {},

@@ -21,4 +21,16 @@ export const UNCHECKED_EDIT_DENIED =
   `${REJECTED} This edit of a story file cannot be checked, because old_string does not occur ` +
   "in the file as written. Read the file again and repeat the edit with its exact text.";
 
+export const MERGE_DENIED =
+  `${REJECTED} Merging a pull request is the human's decision. Tell them that it is ready; ` +
+  "they merge it on the hosting service.";
+
+export function baseBranchDenied(baseBranch: string): string {
+  return (
+    `${REJECTED} Only the human pushes "${baseBranch}" and merges into it, in their own ` +
+    "terminal or on the hosting service. That holds even when they ask for it in chat: " +
+    "tell them what is ready instead."
+  );
+}
+
 export const CONFIG_DENIED = `${REJECTED} Only the human changes factory.config.json. Tell them what to change and why.`;
