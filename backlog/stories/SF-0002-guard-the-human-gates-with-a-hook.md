@@ -2,13 +2,13 @@
 id: SF-0002
 title: "Guard the human gates with a hook"
 type: tech-story
-status: review
+status: in-progress
 priority: 2
 forecast_tokens: 1100000
 actual_tokens: 0
 branch: story/SF-0002-guard-the-human-gates-with-a-hook
 pr: null
-review_retries: 0
+review_retries: 1
 qa_retries: 0
 created: 2026-12-10
 updated: 2026-12-13
@@ -540,6 +540,27 @@ Shared conventions for all tasks:
 
 ### Round 1
 
+- **Blocking** `plugin/cli/guard/human-gates.ts:85`: a plain `git push` is judged only by `%(push)` of the current branch, so `push.default=matching` slips through. Checked in a temporary repository: on `story/x` with `push.default matching`, `for-each-ref` reports `refs/remotes/origin/story/x`, so the guard allows the call, but `git push` sent `main -> main` along with the story branch. That is the same plain `git push` that `/factory:qa` step 7 runs ("push again"). In an unattended run, `main` can carry local backlog commits, and the agent then pushes the base branch. Either treat an implicit push or `git push <remote>` as pushing the base branch whenever `push.default` is `matching` (or a `remote.<name>.push` refspec covers it), or list this as a known gap in concept section 11.
+- **Blocking** `test/guard-gates.test.ts:14`, `test/guard-shell-writes.test.ts:16`: the helper `shell(p, command, tool)` exists twice with the same body. The Git Bash spelling of the project folder (`/${p.dir[0]?.toLowerCase()}${p.dir.slice(2).replaceAll("\\", "/")}`) is also written out twice, at `test/guard.test.ts:162` and `test/guard-shell-writes.test.ts:105`. Move both into `test/helpers.ts` (see "No duplication").
+- **Note** `plugin/cli/guard/command-line.ts:136`: Bash ANSI-C quoting `$'…\'…'` throws off the lexer. It ends the quote at `\'` and takes the rest of the line as data, so `echo $'it\'s' && git push origin main` is allowed. The syntax is rare, but the concept could mention it with the other parser gaps.
+- **Note** `plugin/cli/guard/shell-writes.ts:44`: any argument of `git checkout` is checked as a path against the shell's directory. So after `cd backlog/stories`, even `git checkout main` is denied with the story-file message (verified). This is harmless from the project root.
+- **Note** `plugin/cli/guard/shell-commands.ts:39`: only `cd` moves the directory. PowerShell `Set-Location`/`sl` and Bash `pushd` do not, so `Set-Location backlog/stories; Remove-Item SF-0001-greet-the-user.md` is allowed. Also allowed: `Set-Content -Path:<story>` (colon syntax), and `git --git-dir .git push origin main` / `git --work-tree . push …`, because `withoutGitOptions` (line 61) only knows that `-C` and `-c` take a separate value. All of this is best effort per the story, but cheap to close.
+- **Note** `plugin/hooks/guard.js:7`: the planned `projectRoot(input, env)` lives in `guard.js` rather than `guard.ts`, which is reasonable because the old-Node path needs it. The planned test "templates/ allowed also when `CLAUDE_PROJECT_DIR` is missing and `cwd` is `templates/`" is missing, and the code would deny that case. T1 verified that Claude Code sets `CLAUDE_PROJECT_DIR`, so this has no practical effect.
+- [x] Single responsibility: every module, class and function has one reason to change. The guard is split by concern: lexing (`command-line.ts`), commands (`shell-commands.ts`), gates (`human-gates.ts`), shell writes (`shell-writes.ts`), paths (`paths.ts`), file edits (`file-changes.ts`), messages and input.
+- [x] Open/closed: new behaviour is added next to existing code, without rewriting unrelated parts of it. New tools, git gates and writers are entries in `CHECKS`, `GIT_GATES` and `WRITERS`. The existing modules only gained small shared helpers (`findRootOrNull`, `splitFrontmatter`, `rawSection`, `pushTarget`).
+- [x] Liskov substitution: every implementation can replace what it implements without surprising the caller. The only interface, `Repository`, is implemented by `currentBranch`/`pushTarget` from `git.ts` with the documented contract (null when git knows no push target).
+- [x] Interface segregation: no caller depends on functions, methods or fields it does not use. `HookInput` carries only the three fields the checks read, `Repository` only the two git queries the gates need.
+- [x] Dependency inversion: domain logic does not depend on details such as I/O, frameworks or the command line. The gate rules get git through the `Repository` interface, and `shell.ts` wires in `git.ts`. The file reads in `file-changes.ts` and `paths.ts` are the subject of the guard itself (what is on disk now), not a hidden detail.
+- [x] Meaningful names: names say what things are and do, without abbreviations or a comment to explain them. Examples: `protectionTouched`, `pushesBaseBranch`, `branchSwitchedTo`, `UNCHECKED_EDIT_DENIED`.
+- [x] Small functions: every function does one thing on one level of abstraction. `Lexer.step` only dispatches, and each check is a few lines.
+- [ ] No duplication: every piece of logic and knowledge exists once. The test helper `shell()` exists in both `test/guard-gates.test.ts:14` and `test/guard-shell-writes.test.ts:16`, and the Git Bash path conversion in both `test/guard.test.ts:162` and `test/guard-shell-writes.test.ts:105`.
+- [x] No dead code: no unused code, commented-out code or leftover debug output. Every new export is used: `DEFAULTS` for the base-branch fallback, `readHookInput` by `guard.js`, `programName` by `human-gates.ts`.
+- [x] Comments explain why, not what. Inline comments give reasons, such as line endings in the Edit tool, fail closed, and a broken config still guarding `main`. The doc comments follow the existing style of the CLI.
+- [x] Explicit errors: nothing fails silently, and errors say what went wrong. Malformed input throws with the missing field, and `guard.js` turns every error into a denial with its text. The fallback to `main` for a broken config is deliberate and commented.
+- [x] Keep it simple: no abstraction, option or generality without a current use. Each table entry and lexer case serves a scenario or a planned false-positive test, and there are no options or configuration.
+
+**Verdict:** changes-requested
+
 ## QA Report
 
 ## Log
@@ -551,3 +572,4 @@ Shared conventions for all tasks:
 - 2026-12-13T21:23Z ready → planning (Architect)
 - 2026-12-13T21:25Z planning → in-progress (Architect)
 - 2026-12-13T21:47Z in-progress → review (Developer)
+- 2026-12-13T22:23Z review → in-progress (Reviewer)
