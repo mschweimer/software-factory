@@ -2,11 +2,11 @@
 id: SF-0002
 title: "Guard the human gates with a hook"
 type: tech-story
-status: ready
+status: in-progress
 priority: 2
 forecast_tokens: 1100000
 actual_tokens: 0
-branch: null
+branch: story/SF-0002-guard-the-human-gates-with-a-hook
 pr: null
 review_retries: 0
 qa_retries: 0
@@ -383,6 +383,159 @@ Scenario: Projects without the factory are not affected
 
 <!-- Architect, during planning: approach, then tasks as "- [ ] T1: ..." -->
 
+**Approach.** One `PreToolUse` hook in `plugin/hooks/hooks.json` (matcher
+`Bash|PowerShell|Edit|MultiEdit|Write`, command `node "${CLAUDE_PLUGIN_ROOT}/hooks/guard.js"`)
+runs a thin plain-JavaScript entry point. All decisions live in a new `plugin/cli/guard.ts`, so
+they are tested like the other CLI modules: `guard(input, root): string | null` returns the reason
+for a denial or `null`, and `projectRoot(input, env)` finds the root from `CLAUDE_PROJECT_DIR`,
+falling back to `input.cwd`, with a non-throwing `findRootOrNull` (never from the edited file or
+the shell's `cwd`, see Technical Notes). The file edit tools are checked by applying the edit in
+memory and comparing the raw frontmatter block and the raw Log section; shell commands go through
+one small tokenizer (quotes, heredocs, `$(...)` as data; separators `&&`, `||`, `;`, `|`, line
+breaks; `cd` followed within the line) that both the gate checks and the write checks use. Denials
+are `permissionDecision: "deny"`, never `"ask"`, and fail closed inside a factory project. This
+follows the CLI's existing split between a plain-JS entry (`factory.js`) and TypeScript modules,
+and reuses `config.ts`, `story.ts` and `git.ts` instead of duplicating them.
+
+Shared conventions for all tasks:
+
+- Hook input: `{ tool_name, tool_input, cwd }`. Edit: `file_path`, `old_string`, `new_string`,
+  `replace_all`; MultiEdit: `file_path`, `edits[]` of the same, applied in order; Write:
+  `file_path`, `content`; Bash/PowerShell: `command`.
+- Protected paths: exactly `<root>/factory.config.json` and every path inside
+  `<root>/backlog/stories/`. Resolve paths against the (per-segment) working directory, accept
+  backslashes, map Git Bash drive paths (`/f/repos/...`) to `F:/repos/...` on `win32`, and compare
+  case-insensitively on `win32`.
+- One exported message constant per kind of denial, each naming the allowed way (Technical Notes,
+  "Decided here"). Tests match on these constants, not on literal text.
+- Tests in a new `test/guard.test.ts` build hook inputs against `project(t)` from
+  `test/helpers.ts` and call `guard(input, p.dir)` directly. A denied call is asserted as a
+  non-null reason (the hook stops it before it runs, so the file stays unchanged); allowed shell
+  commands that write are additionally run for real where that is cheap (`echo hello > notes.txt`,
+  `git add`, `git checkout <branch>`), to prove the guard did not need to stop them.
+
+- [ ] T1: Hook, root detection and the file edit tools.
+  First verify the biggest risk with a temporary copy of `plugin/` and `claude --plugin-dir` in a
+  temporary project (not this repository): a throwaway skill containing a `!` pre-execution line
+  such as ``!`echo probe` `` and a throwaway hook that appends its stdin and
+  `CLAUDE_PROJECT_DIR` to a file. If `PreToolUse` fires for the `!` line, or
+  `CLAUDE_PROJECT_DIR` is not set for plugin hooks, stop and report: the plan then needs the
+  `UserPromptSubmit` permit from the Risks, which is a re-plan. Record the result in the commit
+  message. Then build:
+  `plugin/hooks/hooks.json`; `plugin/hooks/guard.js` (plain JS like `factory.js`: Node check via
+  `../cli/node-version.js`; on a refused Node, a few lines of plain-JS upward search for
+  `factory.config.json` from `CLAUDE_PROJECT_DIR ?? input.cwd` and deny with the upgrade message
+  only if one exists; otherwise `await import("../cli/guard.ts")`, read stdin with
+  `readFileSync(0)`, print the deny JSON `{ hookSpecificOutput: { hookEventName: "PreToolUse",
+  permissionDecision: "deny", permissionDecisionReason } }` or nothing; any error after a root was
+  found denies with the error text); `plugin/cli/config.ts` (`findRootOrNull`, `findRoot` built on
+  it; the guard falls back to base branch `main` when `loadConfig` throws);
+  `plugin/cli/story.ts` (export `frontmatterBlock(text)` and `rawSection(text, name)` built on the
+  existing regex and `sectionRange`, CRLF normalised, trailing whitespace trimmed);
+  `plugin/cli/guard.ts` with `projectRoot`, `guard` and the Edit/MultiEdit/Write rules: config
+  path always denied; story path that does not exist denied (`factory new`), also for Edit; an
+  `old_string` not found literally denied as "could not be checked"; otherwise deny when the
+  frontmatter block or the Log differs, with the matching message. Bash/PowerShell return `null`
+  for now. Add `plugin/hooks` to `include` in `tsconfig.json` and `plugin/hooks/**` to
+  `files.includes` in `biome.json`.
+  Tests in `test/guard.test.ts`: change status, change `review_retries`, Write with other status,
+  Write of a new story file, change a Log line, append a Log line (Edit and MultiEdit), Write with
+  a Log line removed, add a scenario to Acceptance Criteria (allowed), Write with the same
+  frontmatter and Log and a changed Story with CRLF line endings (allowed), Edit and Write of
+  `factory.config.json`, Edit of `templates/factory.config.json` (allowed, also when
+  `CLAUDE_PROJECT_DIR` is missing and `cwd` is `templates/`), Read-like tools not matched,
+  `projectRoot` returns `null` without a config, `transition SF-0001 awaiting-approval --by PO`
+  through `p.factory` still moves the story and appends the Log line, `factory init` in a project
+  without config still creates it. In `test/plugin.test.ts`: from the copied `plugin/`, spawn
+  `hooks/guard.js` with JSON on stdin and `CLAUDE_PROJECT_DIR` set: a protected Edit prints a
+  `"deny"` decision (not `"ask"`), a call in a folder without config prints nothing and exits 0,
+  malformed stdin in a factory project denies; `hooks.json` names an existing script and all five
+  tools.
+  Scenarios: cannot change the status / other frontmatter fields / overwrite with different
+  frontmatter / create a story file directly / change a Log line / add a Log line / overwrite
+  with a different Log; can still edit own sections / rewrite with the same frontmatter and Log;
+  the factory CLI still moves stories; cannot edit / overwrite `factory.config.json`; can still
+  read `factory.config.json` (file read tool); same-name file not protected; can still set up a
+  new project; projects without the factory are not affected.
+
+- [ ] T2: Shell tokenizer and the gates.
+  In `plugin/cli/guard.ts`: a tokenizer for Bash and PowerShell commands that yields segments of
+  plain words with their resolved working directory and the redirection targets outside quotes
+  (`>`, `>>`, `>|`, `N>`, but not `2>&1`, `>&2`, `> /dev/null`, `> $null`, `Out-Null`); heredoc
+  bodies, quoted text and `$(...)` inside quotes are data and never parsed as commands. Leading
+  `VAR=value`, `git -C <dir>` and `git -c k=v` are skipped; `git checkout`/`git switch <branch>`
+  updates the assumed current branch for later segments. Gate rules (base branch from
+  `loadConfig(root).git.baseBranch`, git queries run in the segment's directory with `git` from
+  `plugin/cli/git.ts`): a word whose basename is `factory.js` followed by the first positional
+  `approve`; `gh pr merge` with any arguments; `git push` with `--all`/`--mirror`, or a refspec
+  whose destination is the base branch (`main`, `+main`, `HEAD:main`, `x:main`, `:main`,
+  `refs/heads/main`, `HEAD` while on the base branch, `--delete main`), skipping option values of
+  `-o`/`--push-option`/`--repo`/`--receive-pack`; an implicit `git push` / `git push <remote>`
+  whose `@{push}` (fallback: current branch) is the base branch; `git merge` (not `--abort`,
+  `--continue`, `--quit`) and `git pull <remote> <other branch>` while the base branch is checked
+  out.
+  Tests: `node "<plugin>/cli/factory.js" approve SF-0001` in Bash and PowerShell form denied and
+  SF-0001 still in `awaiting-approval`; `factory.js transition 1 refinement --note "approve"` and
+  `factory.js start 1` allowed; `gh pr merge 12 --squash` denied; `git push origin main`,
+  `HEAD:main`, `+main`, `refs/heads/main`, `--all` denied; `git push` on `main` (with and without
+  an upstream to a bare temporary remote) denied; `git checkout main && git merge story/x` denied;
+  `git merge story/...` on `main` denied; `git push --set-upstream origin story/SF-0001-...` on the
+  story branch allowed; a project whose config names `develop`: `git push origin develop` denied,
+  `git push origin main` allowed; without a config nothing is denied; a commit message heredoc
+  (`git commit -m "$(cat <<'EOF' ... git push origin main ... EOF)"`) and
+  `echo "factory.js approve"` allowed; the denial for `git push origin main` is the base-branch
+  message naming the human's own terminal.
+  Scenarios: cannot approve through the shell; the human still approves with `/factory:approve`
+  (by T1's verification, plus a test that the CLI's own `approve` still works when called without
+  the hook); cannot merge a pull request; cannot push the base branch by name; a request in chat
+  does not unlock the base branch (deny, never ask); cannot push the base branch implicitly;
+  cannot merge into the base branch; can still push a story branch; the configured base branch is
+  guarded; projects without the factory are not affected.
+
+- [ ] T3: Shell writes on protected paths.
+  In `plugin/cli/guard.ts`, using T2's tokenizer, deny a segment that writes to a protected path:
+  a redirection target; `sed -i`/`--in-place`, `perl -i`, `tee` (any file argument), `truncate`;
+  `cp`/`install` with it as the last argument (or `-t <dir>`); `mv` with it as a source or the
+  target; `rm`, `git rm`, `git mv`; `git checkout [<rev>] -- <path>` and `git checkout <arg>` where
+  the argument resolves to a protected path; `git restore` unless only `--staged`/`-S`; PowerShell
+  `Set-Content`, `Add-Content`, `Clear-Content`, `Out-File`, `Tee-Object`, `New-Item` (in
+  `backlog/stories/` or on the config), `Remove-Item`, `Move-Item`, `Rename-Item`, `Copy-Item`
+  (destination) and the aliases `sc`, `ac`, `ni`, `rm`, `del`, `ri`, `mv`, `move`, `mi`, `rni`,
+  `cp`, `copy`, `cpi`, case-insensitive, with positional, `-Path`, `-LiteralPath`, `-FilePath`,
+  `-Destination` arguments. For deleting, moving and restoring commands an argument also counts
+  if it is a directory containing a protected path (`rm -rf backlog`, `git checkout -- .`,
+  `git restore .`) or a wildcard that could match one (`rm backlog/stories/*`). Story-file denials
+  say to change own sections with the file edit tools and frontmatter and Log with the factory
+  CLI; config denials say that only the human changes the configuration.
+  Tests: every row of both Scenario Outlines (Bash and PowerShell); `echo '# new' >
+  backlog/stories/SF-0099-sneak-in.md` denied; `rm -rf backlog`, `git checkout -- .`,
+  `rm backlog/stories/*`, `cd backlog/stories && rm SF-0001-greet-the-user.md`, and a Windows
+  path with backslashes denied; allowed and executed: `cat <story> && git diff && git add <story>`
+  (file staged), `echo hello > notes.txt` (contains "hello"), `git checkout
+  story/SF-0001-greet-the-user` with a differing story file (branch switched),
+  `git restore --staged <story>`, `cat factory.config.json`, `ls 2>&1`, `cmd > /dev/null`,
+  `echo "see backlog/stories/x.md"`, `cp plugin/templates/factory.config.json /tmp/x`.
+  Scenarios: cannot write to a story file through the shell (all rows); cannot create a story file
+  through the shell; can still read and stage story files; can still write other files; can still
+  switch branches that contain story files; cannot change or remove `factory.config.json` through
+  the shell (all rows); can still read `factory.config.json` (`cat`).
+
+- [ ] T4: Documentation, skills and agents (Definition of Done).
+  `docs/concept.md`: section 6 (write access: the hook protects frontmatter, Log, new story files
+  and `factory.config.json`), section 10 (merging and pushing the base branch now enforced),
+  section 11 (replace "Known gap until Phase 2" with what the guard covers, fail closed, and the
+  remaining gaps from the Risks: disguised commands, broad git commands, `gh api`, other factory
+  projects on the same machine, `disableAllHooks`), section 15 (`plugin/hooks/` with `hooks.json`
+  and `guard.js`, `plugin/cli/guard.ts`); `docs/roadmap.md` (Phase 2 deliverable "Hook that guards
+  the human gates" marked as delivered by SF-0002); `README.md` (Key ideas: what the guard
+  rejects; Configuration: the human edits `factory.config.json`); `plugin/skills/story/SKILL.md`
+  step 1 (after `factory init` the user adjusts the commands in `factory.config.json`, Claude
+  cannot); the "never edit the status, the Log or other frontmatter by hand" line in every
+  `plugin/skills/*/SKILL.md`, `plugin/skills/qa/SKILL.md` step 5, `plugin/skills/implement/SKILL.md`
+  step 1 and `plugin/agents/developer.md` (mention that the factory rejects it);
+  `plugin/skills/approve/SKILL.md` stays as it is. Check: `npm test`, `npm run typecheck`,
+  `npm run lint`, `claude plugin validate ./plugin`.
+
 ## Review
 
 ## QA Report
@@ -393,3 +546,5 @@ Scenario: Projects without the factory are not affected
 - 2026-12-13T21:08Z draft → refinement (Product Owner)
 - 2026-12-13T21:19Z refinement → awaiting-approval (Architect)
 - 2026-12-13T21:21Z awaiting-approval → ready (Human)
+- 2026-12-13T21:23Z ready → planning (Architect)
+- 2026-12-13T21:25Z planning → in-progress (Architect)
