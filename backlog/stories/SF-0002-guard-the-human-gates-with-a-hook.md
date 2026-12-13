@@ -2,7 +2,7 @@
 id: SF-0002
 title: "Guard the human gates with a hook"
 type: tech-story
-status: in-progress
+status: review
 priority: 2
 forecast_tokens: 1100000
 actual_tokens: 0
@@ -561,6 +561,8 @@ Shared conventions for all tasks:
 
 **Verdict:** changes-requested
 
+### Round 2
+
 ## QA Report
 
 ## Log
@@ -573,3 +575,4 @@ Shared conventions for all tasks:
 - 2026-12-13T21:25Z planning → in-progress (Architect)
 - 2026-12-13T21:47Z in-progress → review (Developer)
 - 2026-12-13T22:23Z review → in-progress (Reviewer)
+- 2026-12-13T22:30Z in-progress → review (Developer)
