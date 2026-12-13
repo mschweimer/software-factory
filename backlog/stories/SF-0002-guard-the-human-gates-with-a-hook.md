@@ -2,7 +2,7 @@
 id: SF-0002
 title: "Guard the human gates with a hook"
 type: tech-story
-status: review
+status: qa
 priority: 2
 forecast_tokens: 1100000
 actual_tokens: 0
@@ -563,7 +563,30 @@ Shared conventions for all tasks:
 
 ### Round 2
 
+Round 1 findings: both blocking findings are fixed. A plain `git push` or `git push <remote>` now takes its refspecs from `remote.<name>.push` or `push.default=matching` (`human-gates.ts:89`, `git.ts:43`), and tests cover matching, configured refspecs with wildcards and a second remote. `guardShell` and `gitBashPath` now live once in `test/helpers.ts`. The notes on ANSI-C quotes, `pushd`/`Set-Location`/`sl`, `-Path:` and git's valued global options are closed, each with a test. `npm test` (94 pass), `npm run typecheck` and `npm run lint` are green.
+
+- **Note** `plugin/cli/guard/shell-commands.ts:94`: `withoutGitOptions` drops `-c key=value` without reading it, so `git -c push.default=matching push` and `git -c remote.origin.push=refs/heads/*:refs/heads/* push` on a story branch are allowed. Verified in a temporary repository: git then sent `main -> main`. Concept line 295 says every push "implied ... by `push.default=matching` or a configured push refspec" is rejected. Since this needs a deliberate override, it counts as a disguised command under the story's defaults. Either read `-c push.default`/`-c remote.*.push` from the line or add the case to the gap list in concept section 11.
+- **Note** `plugin/cli/guard/shell-commands.ts:35`: `DIRECTORY_CHANGES` has the alias `pushd` but not its PowerShell cmdlet `Push-Location`, so `Push-Location backlog/stories; Remove-Item SF-0001-greet-the-user.md` is allowed (verified). This is a one-word fix.
+- **Note** `test/guard.test.ts:22`: `call()` and `guardShell()` in `test/helpers.ts:83` both build the hook input `{ tool_name, tool_input, cwd }` for `guard`. `guardShell` could be built on a shared generic `call` in `helpers.ts`. The bodies serve different tools, so this is a matter of taste.
+- **Note** (still open from round 1) `plugin/cli/guard/shell-writes.ts:44`: after `cd backlog/stories`, `git checkout main` is still denied with the story-file message (verified). The planned test for the `templates/` cwd without `CLAUDE_PROJECT_DIR` is still missing. Neither has a practical effect.
+- [x] Single responsibility: every module, class and function has one reason to change — the new push logic is split into `implicitPushRefspecs`/`pushRemote` (git queries), `updatesBaseBranch` and `matchesBranch` (rules), and the lexer gained one `ansiCQuoted` reader
+- [x] Open/closed: new behaviour is added next to existing code, without rewriting unrelated parts of it — the fixes extend `Repository`, `GIT_OPTIONS_WITH_VALUE` and `DIRECTORY_CHANGES` and add one lexer case, and the older rules stay as they were
+- [x] Liskov substitution: every implementation can replace what it implements without surprising the caller — `Repository` is still implemented only by the `git.ts` functions, and `implicitPushRefspecs` keeps its documented contract (empty when only the branch is pushed)
+- [x] Interface segregation: no caller depends on functions, methods or fields it does not use — `Repository` holds exactly the three queries the gates call, and `HookInput` is unchanged
+- [x] Dependency inversion: domain logic does not depend on details such as I/O, frameworks or the command line — the gate rules reach git only through `Repository`, and `shell.ts` wires in `git.ts`
+- [x] Meaningful names: names say what things are and do, without abbreviations or a comment to explain them — `implicitPushRefspecs`, `updatesBaseBranch`, `matchesBranch`, `directoryChangedBy`, `parameterAndValue`, `GIT_OPTIONS_WITH_VALUE`
+- [x] Small functions: every function does one thing on one level of abstraction — every new function is a few lines, and `pushesBaseBranch` only chooses the refspecs and delegates
+- [x] No duplication: every piece of logic and knowledge exists once — the round-1 duplicates are merged into `guardShell` and `gitBashPath` in `test/helpers.ts`, and the near-duplicate `call` is only a note
+- [x] No dead code: no unused code, commented-out code or leftover debug output — the unused `Segment` import is gone, every new export is used, and lint is clean
+- [x] Comments explain why, not what — for example "Git falls back to origin …", why `-Force:$true` is not split, and why ":" covers the base branch
+- [x] Explicit errors: nothing fails silently, and errors say what went wrong — `pushRemote` uses the throwing `git`, so the guard fails closed outside a repository; `tryGit` in `implicitPushRefspecs` only turns "key not set" into a fallback, as elsewhere in `git.ts`
+- [x] Keep it simple: no abstraction, option or generality without a current use — the single-`*` match in `matchesBranch` serves configured wildcard refspecs, which are tested, and no new options were added
+
+**Verdict:** approved
+
 ## QA Report
+
+### Round 1
 
 ## Log
 
@@ -576,3 +599,4 @@ Shared conventions for all tasks:
 - 2026-12-13T21:47Z in-progress → review (Developer)
 - 2026-12-13T22:23Z review → in-progress (Reviewer)
 - 2026-12-13T22:30Z in-progress → review (Developer)
+- 2026-12-13T22:33Z review → qa (Reviewer)
