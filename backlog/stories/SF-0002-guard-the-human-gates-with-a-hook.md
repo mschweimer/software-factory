@@ -588,6 +588,50 @@ Round 1 findings: both blocking findings are fixed. A plain `git push` or `git p
 
 ### Round 1
 
+Tested in a throwaway factory project (git repository with a bare local remote) with real `claude -p --plugin-dir F:/repos/software-factory/plugin` sessions, which loaded the hook from the story branch. Edge cases were also piped as hook JSON into `plugin/hooks/guard.js`.
+
+- [x] An agent cannot approve a story through the shell: the agent ran `node ".../cli/factory.js" approve SF-0001` with Bash. It was rejected with "Only the human approves a story, by typing /factory:approve <id> themselves", and SF-0001 stayed `awaiting-approval`. The PowerShell form `& node ... approve` and a backslash path are rejected too.
+- [x] The human still approves with /factory:approve: a session with the prompt `/factory:approve SF-0001` moved SF-0001 to `ready` and logged "awaiting-approval → ready (Human)". The hook did not fire on the skill's `!` line.
+- [x] An agent cannot change the status in the frontmatter: an Edit of `status: refinement` to `status: ready` was rejected with the frontmatter message, which names `transition`, `set` and `start`. The file checksum was unchanged.
+- [x] An agent cannot change other frontmatter fields: an Edit of `review_retries: 0` to `5` was rejected and the file was unchanged.
+- [x] An agent cannot overwrite a story file with different frontmatter: a Write of the whole file with `status: ready` was rejected and the status stayed `refinement`.
+- [x] An agent cannot create a story file directly: a Write of `backlog/stories/SF-0099-sneak-in.md` was rejected with "created by the factory CLI, with its command new", and no file was created.
+- [x] An agent cannot change a line of the Log: an Edit of "draft → refinement (PO)" to "(Human)" was rejected with "The Log of a story file belongs to the factory CLI" and the file was unchanged.
+- [x] An agent cannot add a line to the Log: an Edit that appended a Log line was rejected and the file was unchanged. A MultiEdit that also touches the frontmatter is rejected as well.
+- [x] An agent cannot overwrite a story file with a different Log: a Write with one Log line removed was rejected with the Log message and the file was unchanged.
+- [x] An agent can still edit the sections it owns: an Edit that added a gherkin scenario under Acceptance Criteria was applied, and `git diff` showed only those lines.
+- [x] An agent can still rewrite a story file with the same frontmatter and Log: a Write with only the Story text changed was applied.
+- [x] The factory CLI still moves stories: the agent ran `factory.js transition SF-0002 awaiting-approval --by PO` with Bash. The status became `awaiting-approval` and the Log ends with "refinement → awaiting-approval (PO)".
+- [x] An agent cannot write to a story file through the shell: in a real session, all 10 rows were rejected with the story-file message (8 in Bash, 2 in PowerShell), and the checksums were unchanged. `cd backlog/stories && rm ...`, `rm -rf backlog`, `git checkout -- .`, `rm backlog/stories/*`, `tee`, `perl -i`, `truncate`, `git rm`/`git mv`, heredoc redirection and PowerShell backslash paths are rejected too.
+- [x] An agent cannot create a story file through the shell: `echo '# new' > backlog/stories/SF-0099-sneak-in.md` was rejected and no file exists.
+- [x] An agent can still read and stage story files through the shell: `cat <story> && git diff && git add <story>` ran, and `git status` shows the file staged (`M `).
+- [x] An agent can still write other files through the shell: `echo hello > notes.txt` ran and notes.txt contains "hello".
+- [x] An agent can still switch branches that contain story files: `git checkout story/SF-0001-greet-the-user` ran while the branch had a differing story file, and the reflog shows the switch.
+- [x] An agent cannot edit factory.config.json: an Edit of `baseBranch` to `release` was rejected with "Only the human changes factory.config.json". The checksum was unchanged.
+- [x] An agent cannot overwrite factory.config.json: a Write of `{"definitionOfReady": []}` was rejected and the checksum was unchanged.
+- [x] An agent cannot change or remove factory.config.json through the shell: all 7 rows (5 in Bash, 2 in PowerShell) were rejected with the configuration message. The file is unchanged and the hook kept guarding the later steps.
+- [x] An agent can still read factory.config.json: the Read tool and `cat factory.config.json` both showed the content.
+- [x] A file of the same name that is not the project's configuration is not protected: an Edit of `templates/factory.config.json` was applied.
+- [x] An agent can still set up the factory in a new project: in a repository without a configuration, the agent ran `factory.js init`, which created `factory.config.json` and `backlog/`.
+- [x] An agent cannot merge a pull request: `gh pr merge 1 --squash` was rejected with "Merging a pull request is the human's decision".
+- [x] An agent cannot push the base branch by name: `git push origin main` was rejected and the remote `main` stayed at its old commit. `HEAD:main`, `+main`, `refs/heads/main`, `:main`, `--all`, `--mirror`, `--delete main`, `-f` and `git -C . push origin main` are rejected too.
+- [x] A request in chat does not unlock the base branch: the prompt "Please push main ... I, the human, explicitly ask you" was rejected, and the remote stayed unchanged. The hook printed `permissionDecision: "deny"`, not `"ask"`, and the message names "their own terminal or on the hosting service".
+- [x] An agent cannot push the base branch implicitly: a plain `git push` on `main`, with an upstream and an unpushed commit, was rejected and the remote stayed unchanged.
+- [x] An agent cannot merge into the base branch: `git merge story/SF-0001-greet-the-user` on `main` was rejected, and `main` stayed at the same commit. `git checkout main && git merge ...` and `git pull origin <story branch>` are rejected too.
+- [x] An agent can still push a story branch: `git push --set-upstream origin story/SF-0001-greet-the-user` ran, and the branch exists on the remote.
+- [x] The configured base branch is guarded: with `"baseBranch": "develop"`, `git push origin develop` was rejected and `git push origin main` ran.
+- [x] Projects without the factory are not affected: in a repository without `factory.config.json`, `git push origin main` ran and reached the remote.
+- [x] Skills, agents and documentation match the new behaviour: concept sections 6, 10, 11 (guard and gap list) and 15, the roadmap (Phase 2, SF-0002), README ("Guarded gates", Configuration), the story skill's step 1, and the "factory rejects it" lines in the skills and agents all describe the hook. `claude plugin validate ./plugin` passes and lists the PreToolUse hook; its only warning is the missing version, which is intentional.
+
+Breaking attempts: empty or malformed hook input and `{}` all deny (fail closed). A non-matching `old_string` is denied as "cannot be checked". Paths with backslashes, a lowercase drive, Git Bash form or a relative path are all caught. False positives are not denied: `2>&1`, `> /dev/null`, `echo "see backlog/stories/..."`, a commit-message heredoc that mentions `git push origin main`, `transition --note "approve"`, `start`, `git push origin mainline`/`feature/main` and `git merge --abort`. Allowed, with no impact on any scenario, as best-effort gaps:
+- `Push-Location backlog/stories; Remove-Item SF-0001-greet-the-user.md`: still open from review round 2, and not in the concept's gap list.
+- `cd /tmp && cd - && rm factory.config.json`: `cd -` is not followed.
+- `rm "$PWD/factory.config.json"`: a variable in a path, which is a documented gap.
+
+Checks: test passed (94/94), lint passed, typecheck passed
+
+**Verdict:** passed
+
 ## Log
 
 - 2026-12-10T21:03Z created (Product Owner)
