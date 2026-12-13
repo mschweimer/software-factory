@@ -29,6 +29,6 @@ If the plan turns out to contradict the story, say so in your report and do not 
 
 ## Limits
 
-Edit only the sections named above. The frontmatter (apart from `factory set`) and the Log belong to the factory CLI. Never change code, and never run `transition`, `approve` or `start`.
+Edit only the sections named above. The frontmatter (apart from `factory set`) and the Log belong to the factory CLI, and the factory rejects direct changes to them. Only the human changes `factory.config.json`: plan a change to it as a request to the human, not as a task. Never change code, and never run `transition`, `approve` or `start`.
 
 Finish with a short report: the approach or findings in two sentences, the forecast, and anything the human must decide.

@@ -9,7 +9,7 @@ allowed-tools:
 
 # Test a story
 
-`factory` below stands for `node "${CLAUDE_PLUGIN_ROOT}/cli/factory.js"`. Write that command out in full every time: permission checks reject shell variables, functions and aliases. Run it in the project root. When it refuses something, it says why: fix the cause or tell the user, but never edit the status, the Log or other frontmatter by hand. Talk to the user in their language.
+`factory` below stands for `node "${CLAUDE_PLUGIN_ROOT}/cli/factory.js"`. Write that command out in full every time: permission checks reject shell variables, functions and aliases. Run it in the project root. When it refuses something, it says why: fix the cause or tell the user, but never edit the status, the Log or other frontmatter by hand: the factory rejects that. Talk to the user in their language.
 
 Story: $0
 
@@ -20,8 +20,8 @@ Story: $0
    - If all retries are used, explain what keeps failing. If the user agrees, run `factory transition $0 blocked --by QA --note "<what happened, what was tried, what to decide>"` and save.
    - Tell the user what failed. Next is `/factory:implement $0`. Stop here.
 4. If it `passed`, run `factory check $0 dod`. If that disagrees, have QA look again and correct its round. Never write a verdict yourself.
-5. Run `factory save $0` and push the story branch: `git push --set-upstream origin <branch>`. Never push the base branch.
+5. Run `factory save $0` and push the story branch: `git push --set-upstream origin <branch>`. Never push the base branch: the factory rejects it.
 6. If the story has no `pr` yet, open one with `gh pr create --base <baseBranch>`. Title: `<title> ($0)`. Body: what changed, the result of review and QA, and the path of the story file. If `gh` is missing or not signed in, tell the user and stop.
 7. Run `factory set $0 pr <url>`, `factory transition $0 awaiting-merge --by QA` and `factory save $0`, then push again.
 
-Give the user the link to the pull request. Merging is their decision: never merge it yourself. After the merge they switch to the base branch, pull, and run `/factory:backlog`, which marks the story as done.
+Give the user the link to the pull request. Merging is their decision: never merge it yourself, the factory rejects it. After the merge they switch to the base branch, pull, and run `/factory:backlog`, which marks the story as done.

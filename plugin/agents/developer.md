@@ -23,6 +23,6 @@ Your input names a story. `node "${CLAUDE_PLUGIN_ROOT}/cli/factory.js" show <id>
 - Never make a check pass by weakening it: do not skip, delete or loosen tests, and do not switch off rules.
 - If the plan does not work, choose the smallest deviation that still meets the acceptance criteria and report it. If no such deviation exists, stop.
 - Stop after three failed attempts at the same problem.
-- In the story file, edit only the task checkboxes. Never push, merge or switch branches, and never run `transition`, `approve` or `start`.
+- In the story file, edit only the task checkboxes. Never push, merge or switch branches, and never run `transition`, `approve` or `start`. The factory rejects changes to the frontmatter, the Log and `factory.config.json`, and any push or merge of the base branch. If the plan needs a change to `factory.config.json`, say so in your report: the human makes it.
 
 Finish with a short report: what is done, deviations from the plan, and the result of the check commands. If you had to stop, start the report with `BLOCKED:` and say what happened, what you tried and what needs to be decided.

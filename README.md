@@ -43,7 +43,7 @@ claude plugin update factory@software-factory
 
 ## Configuration
 
-`factory.config.json` in your project. All fields are optional, apart from `commands`.
+`factory.config.json` in your project. All fields are optional, apart from `commands`. You edit it yourself: the factory rejects changes to it by Claude, so that no agent can loosen the rules or unguard the base branch.
 
 | Field | Meaning | Default |
 |---|---|---|
@@ -76,6 +76,7 @@ claude --plugin-dir ./plugin
 
 - **Backlog as files.** Stories are Markdown files with YAML frontmatter in the repository.
 - **Two human gates.** You approve a story after refinement and merge its pull request. Everything in between runs unattended.
+- **Guarded gates.** A hook stops Claude and every agent from approving a story, merging a pull request, pushing or merging into the base branch, changing a story's frontmatter or Log, creating story files outside the factory, and changing `factory.config.json`. It tells the agent the allowed way instead. You approve with `/factory:approve`, and push and merge in your own terminal or on GitHub. The guard catches shortcuts, not deliberately disguised commands; see the [concept](docs/concept.md#11-escalation-and-failure-handling).
 - **Independent roles.** Product Owner, Architect, Developer, Reviewer, QA and Retro run as separate agents with separate context.
 - **Clean code by rule.** The Reviewer judges every change against your `principles`, by default SOLID, Clean Code and KISS/YAGNI. The factory accepts an approval only when each one is met.
 - **Bounded autonomy.** Retry limits and a token budget per story; when a limit is hit, the story is escalated to you.

@@ -30,7 +30,7 @@ Exit criteria:
 
 Deliverables:
 - `/factory:run` orchestrator
-- Hook that guards the human gates
+- Hook that guards the human gates (delivered with SF-0002)
 - Token tracking: hooks write events, actuals are written to the story
 - Hard token budget
 - Automatic `blocked` state with escalation notes
