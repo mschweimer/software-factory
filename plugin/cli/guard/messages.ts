@@ -21,6 +21,10 @@ export const UNCHECKED_EDIT_DENIED =
   `${REJECTED} This edit of a story file cannot be checked, because old_string does not occur ` +
   "in the file as written. Read the file again and repeat the edit with its exact text.";
 
+export const STORY_SHELL_DENIED =
+  `${REJECTED} Shell commands do not write to story files. Change your own sections with the ` +
+  "file edit tools, the frontmatter and the Log with the factory CLI.";
+
 export const MERGE_DENIED =
   `${REJECTED} Merging a pull request is the human's decision. Tell them that it is ready; ` +
   "they merge it on the hosting service.";
