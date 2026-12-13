@@ -2,7 +2,7 @@
 id: SF-0002
 title: "Guard the human gates with a hook"
 type: tech-story
-status: in-progress
+status: review
 priority: 2
 forecast_tokens: 1100000
 actual_tokens: 0
@@ -414,7 +414,7 @@ Shared conventions for all tasks:
   commands that write are additionally run for real where that is cheap (`echo hello > notes.txt`,
   `git add`, `git checkout <branch>`), to prove the guard did not need to stop them.
 
-- [ ] T1: Hook, root detection and the file edit tools.
+- [x] T1: Hook, root detection and the file edit tools.
   First verify the biggest risk with a temporary copy of `plugin/` and `claude --plugin-dir` in a
   temporary project (not this repository): a throwaway skill containing a `!` pre-execution line
   such as ``!`echo probe` `` and a throwaway hook that appends its stdin and
@@ -458,7 +458,7 @@ Shared conventions for all tasks:
   read `factory.config.json` (file read tool); same-name file not protected; can still set up a
   new project; projects without the factory are not affected.
 
-- [ ] T2: Shell tokenizer and the gates.
+- [x] T2: Shell tokenizer and the gates.
   In `plugin/cli/guard.ts`: a tokenizer for Bash and PowerShell commands that yields segments of
   plain words with their resolved working directory and the redirection targets outside quotes
   (`>`, `>>`, `>|`, `N>`, but not `2>&1`, `>&2`, `> /dev/null`, `> $null`, `Out-Null`); heredoc
@@ -492,7 +492,7 @@ Shared conventions for all tasks:
   cannot merge into the base branch; can still push a story branch; the configured base branch is
   guarded; projects without the factory are not affected.
 
-- [ ] T3: Shell writes on protected paths.
+- [x] T3: Shell writes on protected paths.
   In `plugin/cli/guard.ts`, using T2's tokenizer, deny a segment that writes to a protected path:
   a redirection target; `sed -i`/`--in-place`, `perl -i`, `tee` (any file argument), `truncate`;
   `cp`/`install` with it as the last argument (or `-t <dir>`); `mv` with it as a source or the
@@ -520,7 +520,7 @@ Shared conventions for all tasks:
   switch branches that contain story files; cannot change or remove `factory.config.json` through
   the shell (all rows); can still read `factory.config.json` (`cat`).
 
-- [ ] T4: Documentation, skills and agents (Definition of Done).
+- [x] T4: Documentation, skills and agents (Definition of Done).
   `docs/concept.md`: section 6 (write access: the hook protects frontmatter, Log, new story files
   and `factory.config.json`), section 10 (merging and pushing the base branch now enforced),
   section 11 (replace "Known gap until Phase 2" with what the guard covers, fail closed, and the
@@ -538,6 +538,8 @@ Shared conventions for all tasks:
 
 ## Review
 
+### Round 1
+
 ## QA Report
 
 ## Log
@@ -548,3 +550,4 @@ Shared conventions for all tasks:
 - 2026-12-13T21:21Z awaiting-approval → ready (Human)
 - 2026-12-13T21:23Z ready → planning (Architect)
 - 2026-12-13T21:25Z planning → in-progress (Architect)
+- 2026-12-13T21:47Z in-progress → review (Developer)
