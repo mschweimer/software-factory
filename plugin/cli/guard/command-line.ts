@@ -78,6 +78,7 @@ class Lexer {
     if (char === "\n") this.newline();
     else if (char === " " || char === "\t") this.blank();
     else if (char === "#" && this.word === null) this.comment();
+    else if (this.shell === "bash" && rest.startsWith("$'")) this.append(this.ansiCQuoted());
     else if (char === "'") this.append(this.singleQuoted());
     else if (char === '"') this.append(this.doubleQuoted());
     else if (char === this.escapeChar()) this.escaped();
@@ -144,6 +145,19 @@ class Lexer {
       if (this.shell === "bash" || this.text[this.position] !== "'") return content;
       content += "'";
     }
+  }
+
+  /** Bash's $'...' ends at the first quote that no backslash escapes; escapes stay as written. */
+  private ansiCQuoted(): string {
+    let content = "";
+    this.position += 2;
+    while (this.position < this.text.length && this.text[this.position] !== "'") {
+      const length = this.text[this.position] === "\\" ? 2 : 1;
+      content += this.text.slice(this.position, this.position + length);
+      this.position += length;
+    }
+    this.position++;
+    return content;
   }
 
   private doubleQuoted(): string {

@@ -78,6 +78,8 @@ test("an agent cannot push the base branch by name", (t) => {
     "git push --all",
     "git push --mirror origin",
     "git -C . -c push.default=simple push origin main",
+    "git --git-dir .git --work-tree . push origin main",
+    "echo $'it\\'s' && git push origin main",
   ]) {
     assert.equal(guardShell(p, push), BASE_DENIED, push);
   }

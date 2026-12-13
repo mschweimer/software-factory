@@ -20,6 +20,13 @@ test("quotes, escapes and comments are data", () => {
     "C:\\Users\\me\\x.md",
     'say "hi"',
   ]);
+  assert.deepEqual(
+    bash("echo $'it\\'s' && git push").map((segment) => segment.words),
+    [
+      ["echo", "it\\'s"],
+      ["git", "push"],
+    ],
+  );
   assert.deepEqual(powershell("Remove-Item 'it''s' \"a`\"b\" C:\\x")[0]?.words, [
     "Remove-Item",
     "it's",
@@ -84,4 +91,24 @@ test("commands know their program, directory and git subcommand", () => {
   assert.match(git?.cwd ?? "", /project[\\/]sub[\\/]inner$/);
   assert.equal(remove?.name, "rm");
   assert.match(remove?.cwd ?? "", /project[\\/]sub$/);
+});
+
+test("every way of changing the directory moves the commands after it", () => {
+  const directories = (line: string, shell: "bash" | "powershell") =>
+    shellCommands(line, shell, "/project").map((command) => command.cwd);
+  assert.match(directories("pushd sub && rm x", "bash")[1] ?? "", /project[\\/]sub$/);
+  for (const change of ["Set-Location sub", "sl -Path sub", "chdir sub", "cd -LiteralPath sub"]) {
+    const [, next] = directories(`${change}; Remove-Item x`, "powershell");
+    assert.match(next ?? "", /project[\\/]sub$/, change);
+  }
+});
+
+test("git's global options with a value are not taken for the subcommand", () => {
+  const [git] = shellCommands("git --git-dir .git --work-tree . push origin main", "bash", "/p");
+  assert.deepEqual(git?.args, ["push", "origin", "main"]);
+});
+
+test("PowerShell path parameters with a colon are read like separate words", () => {
+  const [command] = shellCommands("Set-Content -Path:a.md -Force:$true x", "powershell", "/p");
+  assert.deepEqual(command?.args, ["-Path", "a.md", "-Force:$true", "x"]);
 });

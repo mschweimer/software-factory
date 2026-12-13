@@ -53,6 +53,7 @@ test("other ways to write, remove or move story files are rejected too", (t) => 
     "rm backlog/stories/SF-0001-*.md",
     "rm -r back?og",
     "cd backlog/stories && rm SF-0001-greet-the-user.md",
+    "pushd backlog/stories && rm SF-0001-greet-the-user.md",
     `cat notes.md | tee -a ${STORY}`,
     `perl -pi -e 's/a/b/' ${STORY}`,
     `truncate -s 0 ${STORY}`,
@@ -72,6 +73,8 @@ test("other ways to write, remove or move story files are rejected too", (t) => 
       `Copy-Item -Destination backlog/stories -Path notes.md`,
       `Add-Content -Path ${STORY} -Value x`,
       `ri -Recurse -Force backlog`,
+      `Set-Content -Path:${STORY} x`,
+      "Set-Location backlog/stories; Remove-Item SF-0001-greet-the-user.md",
     ],
     "PowerShell",
   );
