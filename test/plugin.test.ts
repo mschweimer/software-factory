@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -27,6 +35,67 @@ test("the plugin folder runs on its own, without npm packages", (t) => {
   const refused = call("show", "9");
   assert.equal(refused.status, 1);
   assert.equal(refused.stderr.trim(), `Story ABC-0009 not found in ${join("backlog", "stories")}`);
+});
+
+test("the hook denies protected changes from the plugin folder on its own", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "factory-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const plugin = join(dir, "plugin");
+  cpSync(fileURLToPath(new URL("../plugin", import.meta.url)), plugin, { recursive: true });
+  const project = join(dir, "project");
+  const elsewhere = join(dir, "elsewhere");
+  mkdirSync(elsewhere);
+  mkdirSync(project);
+  writeFileSync(join(project, "factory.config.json"), "{}");
+  const config = join(project, "factory.config.json");
+  const editConfig = JSON.stringify({
+    tool_name: "Edit",
+    tool_input: { file_path: config, old_string: "{}", new_string: "[]" },
+    cwd: project,
+  });
+  const hook = (stdin: string, projectDir?: string) => {
+    const env: NodeJS.ProcessEnv = { ...process.env, CLAUDE_PROJECT_DIR: projectDir };
+    if (projectDir === undefined) delete env.CLAUDE_PROJECT_DIR;
+    return spawnSync(process.execPath, [join(plugin, "hooks", "guard.js")], {
+      cwd: elsewhere,
+      env,
+      input: stdin,
+      encoding: "utf8",
+    });
+  };
+  const decision = (stdin: string, projectDir?: string) => {
+    const result = hook(stdin, projectDir);
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout).hookSpecificOutput;
+  };
+
+  const denied = decision(editConfig, project);
+  assert.equal(denied.hookEventName, "PreToolUse");
+  assert.equal(denied.permissionDecision, "deny");
+  assert.match(denied.permissionDecisionReason, /Only the human changes factory\.config\.json/);
+  assert.equal(decision(editConfig).permissionDecision, "deny", "found from cwd without env");
+  assert.match(decision("not json", project).permissionDecisionReason, /could not check/);
+
+  const outside = hook(editConfig, elsewhere);
+  assert.equal(outside.status, 0, outside.stderr);
+  assert.equal(outside.stdout, "");
+});
+
+test("hooks.json runs the guard for every tool that changes files", () => {
+  const hooks = JSON.parse(
+    readFileSync(new URL("../plugin/hooks/hooks.json", import.meta.url), "utf8"),
+  );
+  const [entry] = hooks.hooks.PreToolUse;
+  assert.deepEqual(entry.matcher.split("|").sort(), [
+    "Bash",
+    "Edit",
+    "MultiEdit",
+    "PowerShell",
+    "Write",
+  ]);
+  const command: string = entry.hooks[0].command;
+  const script = /"\$\{CLAUDE_PLUGIN_ROOT\}\/(.+)"$/.exec(command)?.[1] ?? "";
+  assert.ok(existsSync(new URL(`../plugin/${script}`, import.meta.url)), command);
 });
 
 test("Node versions with known vulnerabilities are refused", () => {

@@ -1,8 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { isIdPrefix, Refusal } from "./model.ts";
+import { CONFIG_FILE, findRootOrNull } from "./project-root.js";
 
-export const CONFIG_FILE = "factory.config.json";
+export { CONFIG_FILE };
 
 export interface Config {
   idPrefix: string;
@@ -31,12 +32,11 @@ const DEFAULTS: Config = {
 
 /** Walks up from `cwd` to the directory holding factory.config.json. */
 export function findRoot(cwd: string): string {
-  for (let dir = cwd; ; dir = dirname(dir)) {
-    if (existsSync(join(dir, CONFIG_FILE))) return dir;
-    if (dirname(dir) === dir) {
-      throw new Refusal(`No ${CONFIG_FILE} found. Run "factory init" in the project root first.`);
-    }
+  const root = findRootOrNull(cwd);
+  if (root === null) {
+    throw new Refusal(`No ${CONFIG_FILE} found. Run "factory init" in the project root first.`);
   }
+  return root;
 }
 
 export function loadConfig(root: string): Config {

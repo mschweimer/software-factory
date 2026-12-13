@@ -25,16 +25,16 @@ function sectionRange(lines: string[], name: string): [start: number, end: numbe
   return [start + 1, next === -1 ? lines.length : next];
 }
 
+/** Content of a "## name" section in Markdown text as written, or null when missing. */
+export function rawSection(markdown: string, name: string): string | null {
+  const lines = markdown.replaceAll("\r\n", "\n").split("\n");
+  const range = sectionRange(lines, name);
+  return range ? lines.slice(...range).join("\n") : null;
+}
+
 /** Content of a "## name" section without HTML comments, or "" when missing. */
 export function section(story: Story, name: string): string {
-  const lines = story.body.split("\n");
-  const range = sectionRange(lines, name);
-  if (!range) return "";
-  return lines
-    .slice(...range)
-    .join("\n")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .trim();
+  return (rawSection(story.body, name) ?? "").replace(/<!--[\s\S]*?-->/g, "").trim();
 }
 
 /** Appends text at the end of a section and creates the section when missing. */

@@ -1,0 +1,16 @@
+{
+  "description": "Rejects agent tool calls that pass a human gate or change what only the factory CLI or the human may change",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.js\""
+          }
+        ]
+      }
+    ]
+  }
+}
