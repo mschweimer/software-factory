@@ -225,7 +225,7 @@ Each role is a Claude Code subagent defined in the plugin, with its own system p
 Two limits of Claude Code shape this:
 
 - **Subagents cannot ask the user questions.** The story dialog and the questions from refinement therefore run in the main conversation.
-- **An agent's write access cannot be limited to a folder.** Instead, from `planning` on, the CLI refuses to move a story while there are uncommitted changes outside `backlog/`.
+- **An agent's write access cannot be limited to a folder.** Instead, from `planning` on, the CLI refuses to move a story while there are uncommitted changes outside `backlog/`. Within a story file, a hook protects what no agent may write: it rejects every change to the frontmatter or the Log, every new story file outside `factory new`, and every change to the project's `factory.config.json`, which only the human edits (section 11).
 
 The **orchestrator** is not an agent with its own judgement. It is a skill that moves stories through the states, invokes the right role and enforces limits.
 
@@ -275,7 +275,7 @@ v1 runs interactively in a Claude Code session started by the human. Running hea
 - One branch per story: `story/<id>-<slug>`.
 - The Developer commits per task with conventional, English commit messages that reference the story ID.
 - QA opens the GitHub pull request with `gh`. The PR body links the story file and summarises the review and QA results.
-- **Merging is always done by the human.** Agents never merge and never push to `main`.
+- **Merging is always done by the human.** Agents never merge and never push to `main`. The hook enforces this: it rejects `gh pr merge` and every push or merge that would change the base branch, also when the human asks for it in chat. The human pushes and merges in their own terminal or on the hosting service.
 - New and refined stories have no branch yet. They are committed locally on `main`, and the human pushes them. `/factory:implement` stops while `main` has unpushed commits, because these would end up in the pull request.
 - From planning on, the story file is committed on the story branch and reaches `main` with the PR. `awaiting-merge` on `main` therefore proves that the PR was merged.
 
@@ -289,7 +289,17 @@ A story becomes `blocked` when:
 
 The blocking agent writes an **escalation note** into the story's Log: what happened, what was tried, and the decision needed. The human resolves it and moves the story back to `refinement` or `ready`.
 
-**Known gap until Phase 2:** an agent could bypass the gates by running `approve` in a shell or by editing the frontmatter. While every step is started by hand, this would be noticed. A hook closes the gap before anything runs unattended (SF-0002).
+**The gate guard.** A `PreToolUse` hook of the plugin checks every Bash, PowerShell, Edit, MultiEdit and Write call that Claude makes, in the main conversation and in every subagent, before it runs. In a project with a `factory.config.json` it rejects:
+
+- the factory CLI's `approve`: only the human approves, by typing `/factory:approve`, whose `!` line runs without a tool call and is therefore not checked;
+- `gh pr merge`, and every `git push`, `git merge` or `git pull` that would change the base branch (`git.baseBranch`), whether named, implied by the upstream, by `push.default=matching` or a configured push refspec, or by `--all`/`--mirror`;
+- file edits that change the frontmatter or the Log of a story file, and new story files; agents keep editing their own sections;
+- every change to the project's own `factory.config.json`;
+- shell commands that visibly write to a story file or to `factory.config.json`: redirections, `sed -i`, `tee`, `cp`, `mv`, `rm`, `git checkout`/`git restore`/`git rm`, the PowerShell content and item cmdlets and the like, also through a folder above them or a wildcard.
+
+Each rejection says what the allowed way is. The guard fails closed: inside a factory project, an error in the guard or a Node version the factory refuses stops the call instead of letting it through. An unreadable `factory.config.json` keeps `main` guarded. What the human runs in their own terminal or editor never reaches the hook.
+
+The guard is a safety net against shortcuts, not a sandbox. Known gaps: disguised commands (`node -e`, `bash -c "..."`, `eval`, `xargs`, `find -delete`, scripts written to disk and run, variables in paths); broad git commands that also restore or remove story files, such as `git stash`, `git reset --hard` and `git clean`, which stay allowed because ordinary work needs them; `gh api` calls to the merge endpoint and `git update-ref`; story files and configurations of other factory projects on the same machine, which are guarded only in sessions of those projects; and switching hooks off with `disableAllHooks` or by uninstalling the plugin.
 
 Notifications appear only in the dashboard ("waiting for you"). Until the dashboard exists (Phase 3), escalations are visible in the Claude Code session that started the run.
 
@@ -374,7 +384,9 @@ plugin/
     gates.ts, lifecycle.ts #   no file system, git or processes
     backlog.ts, git.ts,    #   the details: story files, git, check commands
     checks.ts
-  hooks/                   # Phase 2: gate guard, metrics, dashboard events
+    guard.ts, guard/       #   the gate guard's decisions on one tool call
+    project-root.js        #   finds the project, also for the hook on an old Node
+  hooks/                   # hooks.json and guard.js, the gate guard; later metrics, dashboard events
 test/                      # tests of the CLI
 dashboard/                 # Phase 3: Node server + web UI
 backlog/                   # the factory's own backlog (dogfooding)

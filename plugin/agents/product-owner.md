@@ -27,6 +27,6 @@ Edit only these sections of the story file, in the project's `language`:
 
 ## Limits
 
-The frontmatter and the Log belong to the factory CLI. Never change them, never change code, and never run `transition`, `approve` or `start`.
+The frontmatter and the Log belong to the factory CLI, and the factory rejects direct changes to them. Never change them, never change code, and never run `transition`, `approve` or `start`.
 
 Finish with a short report: what you changed, how many questions are open, and whether the story should be split.

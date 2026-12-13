@@ -22,6 +22,38 @@ export function currentBranch(cwd: string): string {
   return git(cwd, "branch", "--show-current").trim();
 }
 
+/**
+ * The remote branch that a plain "git push" of `branch` updates, as push.default and the
+ * upstream decide, or null when git does not know one.
+ */
+export function pushTarget(cwd: string, branch: string): string | null {
+  const format = "--format=%(push:remotename) %(push)";
+  const [remote, ref = ""] = git(cwd, "for-each-ref", format, `refs/heads/${branch}`)
+    .trim()
+    .split(" ");
+  const prefix = `refs/remotes/${remote}/`;
+  return remote && ref.startsWith(prefix) ? ref.slice(prefix.length) : null;
+}
+
+/**
+ * The refspecs that "git push" or "git push <remote>" sends from `branch` instead of that
+ * branch alone: the remote's configured push refspecs, or ":" (every branch of the same
+ * name) under push.default=matching. Empty when git pushes only the branch.
+ */
+export function implicitPushRefspecs(cwd: string, branch: string, remote: string | null): string[] {
+  const name = remote ?? pushRemote(cwd, branch);
+  const configured = tryGit(cwd, "config", "--get-all", `remote.${name}.push`);
+  if (configured !== null) return configured.split("\n").filter(Boolean);
+  return tryGit(cwd, "config", "push.default")?.trim() === "matching" ? [":"] : [];
+}
+
+/** Git falls back to "origin" when no configuration names the remote to push to. */
+function pushRemote(cwd: string, branch: string): string {
+  const format = "--format=%(push:remotename)";
+  const [remote] = git(cwd, "for-each-ref", format, `refs/heads/${branch}`).split("\n");
+  return remote?.trim() || "origin";
+}
+
 export function branchExists(cwd: string, branch: string): boolean {
   return tryGit(cwd, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`) !== null;
 }

@@ -90,16 +90,22 @@ function parseNumber(key: string, value: string): number | null {
   return Number(value);
 }
 
+/** The frontmatter between its "---" lines and the body after it, or null without frontmatter. */
+export function splitFrontmatter(text: string): { frontmatter: string; body: string } | null {
+  const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text.replaceAll("\r\n", "\n"));
+  return match ? { frontmatter: match[1] as string, body: match[2] as string } : null;
+}
+
 export function parseStory(text: string, file: string): Story {
   const name = basename(file);
-  const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text.replaceAll("\r\n", "\n"));
-  if (!match) throw new Refusal(`${name}: no frontmatter found`);
+  const parts = splitFrontmatter(text);
+  if (!parts) throw new Refusal(`${name}: no frontmatter found`);
   try {
-    const meta = parseMeta(match[1] as string);
+    const meta = parseMeta(parts.frontmatter);
     if (!name.startsWith(`${meta.id}-`)) {
       throw new Refusal(`file name does not start with its id "${meta.id}"`);
     }
-    return { file, meta, body: match[2] as string };
+    return { file, meta, body: parts.body };
   } catch (error) {
     if (error instanceof Refusal) throw new Refusal(`${name}: ${error.message}`);
     throw error;
