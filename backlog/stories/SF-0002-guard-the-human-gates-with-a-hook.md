@@ -2,7 +2,7 @@
 id: SF-0002
 title: "Guard the human gates with a hook"
 type: tech-story
-status: awaiting-approval
+status: ready
 priority: 2
 forecast_tokens: 1100000
 actual_tokens: 0
@@ -392,3 +392,4 @@ Scenario: Projects without the factory are not affected
 - 2026-12-10T21:03Z created (Product Owner)
 - 2026-12-13T21:08Z draft → refinement (Product Owner)
 - 2026-12-13T21:19Z refinement → awaiting-approval (Architect)
+- 2026-12-13T21:21Z awaiting-approval → ready (Human)
