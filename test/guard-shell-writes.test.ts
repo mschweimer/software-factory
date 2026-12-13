@@ -8,21 +8,16 @@ import {
   CONFIG_DENIED,
   STORY_SHELL_DENIED,
 } from "../plugin/cli/guard/messages.ts";
-import { guard } from "../plugin/cli/guard.ts";
-import { type Project, project, startStory } from "./helpers.ts";
+import { gitBashPath, guardShell, type Project, project, startStory } from "./helpers.ts";
 
 const STORY = "backlog/stories/SF-0001-greet-the-user.md";
 
-function shell(p: Project, command: string, tool = "Bash") {
-  return guard({ tool_name: tool, tool_input: { command }, cwd: p.dir }, p.dir);
-}
-
 function assertDenied(p: Project, denial: string, commands: string[], tool = "Bash") {
-  for (const command of commands) assert.equal(shell(p, command, tool), denial, command);
+  for (const command of commands) assert.equal(guardShell(p, command, tool), denial, command);
 }
 
 function assertAllowed(p: Project, commands: string[], tool = "Bash") {
-  for (const command of commands) assert.equal(shell(p, command, tool), null, command);
+  for (const command of commands) assert.equal(guardShell(p, command, tool), null, command);
 }
 
 test("an agent cannot write to a story file through the shell", (t) => {
@@ -85,14 +80,14 @@ test("other ways to write, remove or move story files are rejected too", (t) => 
     "git restore --staged --worktree .",
     "rm -r *",
   ]) {
-    assert.notEqual(shell(p, wholeProject), null, wholeProject);
+    assert.notEqual(guardShell(p, wholeProject), null, wholeProject);
   }
 });
 
 test("an agent cannot create a story file through the shell", (t) => {
   const p = project(t);
   const sneak = "echo '# new' > backlog/stories/SF-0099-sneak-in.md";
-  assert.equal(shell(p, sneak), STORY_SHELL_DENIED);
+  assert.equal(guardShell(p, sneak), STORY_SHELL_DENIED);
 });
 
 test("Windows paths to a story file are recognised", {
@@ -100,10 +95,12 @@ test("Windows paths to a story file are recognised", {
 }, (t) => {
   const p = project(t);
   const windowsStory = STORY.replaceAll("/", "\\");
-  assert.equal(shell(p, `Remove-Item ${windowsStory}`, "PowerShell"), STORY_SHELL_DENIED);
-  assert.equal(shell(p, `rm "${join(p.dir, STORY)}"`), STORY_SHELL_DENIED);
-  const gitBash = `/${p.dir[0]?.toLowerCase()}${p.dir.slice(2).replaceAll("\\", "/")}`;
-  assert.equal(shell(p, `rm ${gitBash}/${STORY.toUpperCase()}`), STORY_SHELL_DENIED);
+  assert.equal(guardShell(p, `Remove-Item ${windowsStory}`, "PowerShell"), STORY_SHELL_DENIED);
+  assert.equal(guardShell(p, `rm "${join(p.dir, STORY)}"`), STORY_SHELL_DENIED);
+  assert.equal(
+    guardShell(p, `rm ${gitBashPath(p.dir)}/${STORY.toUpperCase()}`),
+    STORY_SHELL_DENIED,
+  );
 });
 
 test("an agent cannot change or remove factory.config.json through the shell", (t) => {
@@ -125,14 +122,14 @@ test("an agent cannot change or remove factory.config.json through the shell", (
     "PowerShell",
   );
   assert.equal(readFileSync(join(p.dir, "factory.config.json"), "utf8"), before);
-  assert.equal(shell(p, "git push origin main"), baseBranchDenied("main"), "still guarded");
+  assert.equal(guardShell(p, "git push origin main"), baseBranchDenied("main"), "still guarded");
 });
 
 test("an agent can still read and stage story files through the shell", (t) => {
   const p = project(t);
   p.fill("Story", "As a user I want a greeting.");
   const command = `cat ${STORY} && git diff && git add ${STORY}`;
-  assert.equal(shell(p, command), null);
+  assert.equal(guardShell(p, command), null);
   p.git("add", STORY);
   assert.match(p.git("diff", "--cached", "--name-only"), /SF-0001-greet-the-user\.md/);
   assertAllowed(p, [
@@ -146,7 +143,7 @@ test("an agent can still read and stage story files through the shell", (t) => {
 
 test("an agent can still write other files through the shell", (t) => {
   const p = project(t);
-  assert.equal(shell(p, "echo hello > notes.txt"), null);
+  assert.equal(guardShell(p, "echo hello > notes.txt"), null);
   execSync("echo hello > notes.txt", { cwd: p.dir });
   assert.match(readFileSync(join(p.dir, "notes.txt"), "utf8"), /hello/);
   assertAllowed(p, [
@@ -166,7 +163,7 @@ test("an agent can still switch branches that contain story files", (t) => {
   p.git("switch", "--quiet", "main");
   const branch = "story/SF-0001-greet-the-user";
   assert.notEqual(p.git("show", `${branch}:${STORY}`), readFileSync(join(p.dir, STORY), "utf8"));
-  assert.equal(shell(p, `git checkout ${branch}`), null);
+  assert.equal(guardShell(p, `git checkout ${branch}`), null);
   assertAllowed(p, [`git switch ${branch}`, "git checkout -b story/x", "git checkout -"]);
   p.git("checkout", "--quiet", branch);
   assert.equal(p.git("branch", "--show-current").trim(), branch);
@@ -174,8 +171,8 @@ test("an agent can still switch branches that contain story files", (t) => {
 
 test("an agent can still read factory.config.json through the shell", (t) => {
   const p = project(t);
-  assert.equal(shell(p, "cat factory.config.json"), null);
-  assert.equal(shell(p, "Get-Content factory.config.json", "PowerShell"), null);
+  assert.equal(guardShell(p, "cat factory.config.json"), null);
+  assert.equal(guardShell(p, "Get-Content factory.config.json", "PowerShell"), null);
 });
 
 test("a configuration of the same name elsewhere can be changed through the shell", (t) => {

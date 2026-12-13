@@ -14,7 +14,7 @@ import {
 import { guard } from "../plugin/cli/guard.ts";
 import { findRootOrNull } from "../plugin/cli/project-root.js";
 import { section } from "../plugin/cli/sections.ts";
-import { makeReady, type Project, project } from "./helpers.ts";
+import { gitBashPath, makeReady, type Project, project } from "./helpers.ts";
 
 const STORY = join("backlog", "stories", "SF-0001-greet-the-user.md");
 
@@ -159,8 +159,7 @@ test("Windows spellings of a protected path are protected", {
   const p = project(t);
   const upper = join(p.dir, "FACTORY.CONFIG.JSON").replaceAll("\\", "/");
   assert.equal(call(p, "Write", { file_path: upper, content: "{}" }), CONFIG_DENIED);
-  const gitBash = `/${p.dir[0]?.toLowerCase()}${p.dir.slice(2).replaceAll("\\", "/")}`;
-  const story = `${gitBash}/backlog/stories/SF-0099-x.md`;
+  const story = `${gitBashPath(p.dir)}/backlog/stories/SF-0099-x.md`;
   assert.equal(call(p, "Write", { file_path: story, content: "" }), NEW_STORY_DENIED);
 });
 

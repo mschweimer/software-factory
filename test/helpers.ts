@@ -12,6 +12,7 @@ import { join } from "node:path";
 import type { TestContext } from "node:test";
 import { saveStory } from "../plugin/cli/backlog.ts";
 import { run } from "../plugin/cli/commands.ts";
+import { guard } from "../plugin/cli/guard.ts";
 import type { State } from "../plugin/cli/model.ts";
 import { appendToSection } from "../plugin/cli/sections.ts";
 import { parseStory, type Story } from "../plugin/cli/story.ts";
@@ -76,6 +77,16 @@ export function project(t: TestContext, config: Record<string, unknown> = NODE):
         current.meta.status = state;
       }, id),
   };
+}
+
+/** The guard's answer to a command line that an agent runs in the root of project `p`. */
+export function guardShell(p: Project, command: string, tool = "Bash"): string | null {
+  return guard({ tool_name: tool, tool_input: { command }, cwd: p.dir }, p.dir);
+}
+
+/** A Windows folder as Git Bash writes it: "F:\repos" becomes "/f/repos". */
+export function gitBashPath(dir: string): string {
+  return `/${dir[0]?.toLowerCase()}${dir.slice(2).replaceAll("\\", "/")}`;
 }
 
 export const GHERKIN = `\`\`\`gherkin
