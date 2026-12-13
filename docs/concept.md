@@ -292,7 +292,7 @@ The blocking agent writes an **escalation note** into the story's Log: what happ
 **The gate guard.** A `PreToolUse` hook of the plugin checks every Bash, PowerShell, Edit, MultiEdit and Write call that Claude makes, in the main conversation and in every subagent, before it runs. In a project with a `factory.config.json` it rejects:
 
 - the factory CLI's `approve`: only the human approves, by typing `/factory:approve`, whose `!` line runs without a tool call and is therefore not checked;
-- `gh pr merge`, and every `git push`, `git merge` or `git pull` that would change the base branch (`git.baseBranch`), whether named, implied by the upstream or by `--all`/`--mirror`;
+- `gh pr merge`, and every `git push`, `git merge` or `git pull` that would change the base branch (`git.baseBranch`), whether named, implied by the upstream, by `push.default=matching` or a configured push refspec, or by `--all`/`--mirror`;
 - file edits that change the frontmatter or the Log of a story file, and new story files; agents keep editing their own sections;
 - every change to the project's own `factory.config.json`;
 - shell commands that visibly write to a story file or to `factory.config.json`: redirections, `sed -i`, `tee`, `cp`, `mv`, `rm`, `git checkout`/`git restore`/`git rm`, the PowerShell content and item cmdlets and the like, also through a folder above them or a wildcard.

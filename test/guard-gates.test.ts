@@ -113,6 +113,32 @@ test("a story branch whose push goes to the base branch is guarded", (t) => {
   assert.equal(guardShell(p, "git push"), BASE_DENIED);
 });
 
+test("a plain push that sends every matching branch is guarded", (t) => {
+  const p = project(t);
+  withRemote(t, p);
+  p.git("push", "--quiet", "origin", "main");
+  startStory(p);
+  p.git("config", "push.default", "matching");
+  assert.equal(guardShell(p, "git push"), BASE_DENIED);
+  assert.equal(guardShell(p, "git push origin"), BASE_DENIED);
+  assert.equal(guardShell(p, "git push origin :"), BASE_DENIED);
+  assert.equal(guardShell(p, "git push origin HEAD"), null, "a named refspec wins");
+});
+
+test("a plain push is judged by the push refspecs of its remote", (t) => {
+  const p = project(t);
+  withRemote(t, p);
+  startStory(p);
+  p.git("config", "remote.origin.push", "refs/heads/story/*:refs/heads/story/*");
+  assert.equal(guardShell(p, "git push"), null);
+  p.git("config", "--add", "remote.origin.push", "refs/heads/*:refs/heads/*");
+  assert.equal(guardShell(p, "git push"), BASE_DENIED);
+  assert.equal(guardShell(p, "git push origin"), BASE_DENIED);
+  p.git("remote", "add", "mirror", p.dir);
+  assert.equal(guardShell(p, "git push mirror"), null, "the refspecs of another remote");
+  assert.equal(guardShell(p, "git push origin 'refs/heads/m*:refs/heads/m*'"), BASE_DENIED);
+});
+
 test("an agent cannot merge into the base branch", (t) => {
   const p = project(t);
   startStory(p);

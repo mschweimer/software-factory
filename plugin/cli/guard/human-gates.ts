@@ -6,6 +6,8 @@ export interface Repository {
   currentBranch(cwd: string): string;
   /** The remote branch a plain "git push" of `branch` updates, or null when unknown. */
   pushTarget(cwd: string, branch: string): string | null;
+  /** What a plain "git push" sends from `branch` instead of it alone; empty for just it. */
+  implicitPushRefspecs(cwd: string, branch: string, remote: string | null): string[];
 }
 
 /** What the gates know while they go through the commands of one line. */
@@ -27,6 +29,10 @@ export class CommandLineState {
   /** Without a known push target, git pushes a branch to the one of the same name. */
   pushTarget(cwd: string, branch: string): string {
     return this.repository.pushTarget(cwd, branch) ?? branch;
+  }
+
+  implicitPushRefspecs(cwd: string, remote: string | null): string[] {
+    return this.repository.implicitPushRefspecs(cwd, this.branch(cwd), remote);
   }
 
   follow(command: ShellCommand): void {
@@ -81,11 +87,27 @@ function changesBaseBranch({ args, cwd }: ShellCommand, line: CommandLineState):
 
 function pushesBaseBranch(args: string[], cwd: string, line: CommandLineState): boolean {
   if (args.some((arg) => PUSH_EVERYTHING.has(arg))) return true;
-  const [, ...refspecs] = positionals(args, PUSH_OPTIONS_WITH_VALUE);
+  const [remote = null, ...named] = positionals(args, PUSH_OPTIONS_WITH_VALUE);
+  const refspecs = named.length > 0 ? named : line.implicitPushRefspecs(cwd, remote);
   if (refspecs.length === 0) return line.pushTarget(cwd, line.branch(cwd)) === line.baseBranch;
-  return refspecs.some(
-    (refspec) => destinationOf(refspec, () => line.branch(cwd)) === line.baseBranch,
+  return refspecs.some((refspec) => updatesBaseBranch(refspec, cwd, line));
+}
+
+/** ":" pushes every branch that has one of the same name on the remote, the base branch too. */
+function updatesBaseBranch(refspec: string, cwd: string, line: CommandLineState): boolean {
+  if (/^\+?:$/.test(refspec)) return true;
+  return matchesBranch(
+    destinationOf(refspec, () => line.branch(cwd)),
+    line.baseBranch,
   );
+}
+
+/** A refspec destination names one branch or, with one "*", a pattern of branches. */
+function matchesBranch(destination: string, branch: string): boolean {
+  const [prefix = "", suffix] = destination.split("*");
+  if (suffix === undefined) return destination === branch;
+  const fits = branch.length >= prefix.length + suffix.length;
+  return fits && branch.startsWith(prefix) && branch.endsWith(suffix);
 }
 
 function mergesIntoBaseBranch(args: string[], cwd: string, line: CommandLineState): boolean {
