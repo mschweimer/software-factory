@@ -39,3 +39,7 @@ Volta manages Node. Use only releases with current security fixes. `SAFE_NODE` i
 - Code changes go on a branch and into a pull request. Only backlog changes are committed on `main`.
 - The human pushes `main` and merges pull requests.
 - Story status, the other frontmatter and the Log are changed only by the factory CLI, never by hand.
+
+## Don'ts
+
+- The LEARNINGS.md is only for humans to document learnings while developing the software factory. No changes should be done by any AI or computer.
