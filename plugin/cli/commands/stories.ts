@@ -110,6 +110,7 @@ export function describe(story: Story, { root, config }: Context): string {
       definitionOfDone: config.definitionOfDone,
       principles: config.principles,
       commands: config.commands,
+      maxScenarios: config.limits.maxScenarios,
     },
     null,
     2,

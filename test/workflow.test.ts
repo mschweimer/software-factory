@@ -149,6 +149,11 @@ test("a blocked story above the scenario limit cannot be approved again", (t) =>
   assert.equal(p.story().meta.status, "blocked");
 });
 
+test("show tells the Product Owner the scenario limit", (t) => {
+  const p = project(t, { ...NODE, limits: { maxScenarios: 20 } });
+  assert.equal(JSON.parse(p.factory("show", "1")).maxScenarios, 20);
+});
+
 test("bugs need reproduction details", (t) => {
   const p = project(t);
   p.edit((story) => {
