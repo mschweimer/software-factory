@@ -2,7 +2,7 @@
 id: SF-0015
 title: "Reject stories with too many scenarios in the Definition of Ready"
 type: tech-story
-status: awaiting-approval
+status: ready
 priority: 1
 forecast_tokens: 250000
 actual_tokens: 0
@@ -133,3 +133,4 @@ Scenario: An invalid limit is reported
 - 2026-12-15T22:20Z created (Product Owner)
 - 2026-12-16T21:00Z draft → refinement (Product Owner)
 - 2026-12-16T21:06Z refinement → awaiting-approval (Architect)
+- 2026-12-16T21:07Z awaiting-approval → ready (Human)
