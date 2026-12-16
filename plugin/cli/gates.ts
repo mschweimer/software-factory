@@ -48,6 +48,7 @@ export function definitionOfReady(story: Story, config: Config): Problems {
     ...scenariosComplete(story),
     ...openBoxes(section(story, "Open Questions")).map((question) => `Open question: ${question}`),
     ...forecastFits(story, config),
+    ...scenarioCountFits(story, config),
     ...unticked(
       section(story, "Readiness"),
       config.definitionOfReady,
@@ -139,6 +140,15 @@ function forecastFits(story: Story, config: Config): Problems {
   if (!forecast) return ["No token forecast set"];
   if (forecast > threshold) {
     return [`Forecast of ${forecast} tokens is above ${threshold}: split the story`];
+  }
+  return [];
+}
+
+function scenarioCountFits(story: Story, config: Config): Problems {
+  const count = scenarios(story).length;
+  const limit = config.limits.maxScenarios;
+  if (count > limit) {
+    return [`${count} scenarios are more than the limit of ${limit}: split the story`];
   }
   return [];
 }

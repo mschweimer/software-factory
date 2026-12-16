@@ -105,6 +105,50 @@ test("Definition of Ready names everything that is missing", (t) => {
   assert.equal(p.story().meta.status, "awaiting-approval");
 });
 
+/** A Gherkin block with `count` complete scenarios, named `${name} 1` and so on. */
+function scenarioBlock(count: number, name: string): string {
+  const scenarios = Array.from(
+    { length: count },
+    (_, index) => `Scenario: ${name} ${index + 1}\n  When it runs\n  Then it works\n`,
+  );
+  return `\`\`\`gherkin\n${scenarios.join("\n")}\`\`\``;
+}
+
+const TOO_MANY_SCENARIOS = /17 scenarios are more than the limit of 16: split the story/;
+
+test("a story with more scenarios than the default limit must be split", (t) => {
+  const p = project(t);
+  p.force("refinement");
+  makeReady(p);
+  p.fill("Acceptance Criteria", scenarioBlock(14, "Extra"));
+  const ask = () => p.factory("transition", "1", "awaiting-approval", "--by", "Architect");
+  ask();
+  assert.equal(p.story().meta.status, "awaiting-approval");
+
+  p.force("refinement");
+  p.fill("Acceptance Criteria", scenarioBlock(1, "One too many"));
+  assert.throws(ask, TOO_MANY_SCENARIOS);
+  assert.equal(p.story().meta.status, "refinement");
+});
+
+test("a project sets its own scenario limit", (t) => {
+  const p = project(t, { ...NODE, limits: { maxScenarios: 20 } });
+  p.force("refinement");
+  makeReady(p);
+  p.fill("Acceptance Criteria", scenarioBlock(15, "Extra"));
+  p.factory("transition", "1", "awaiting-approval", "--by", "Architect");
+  assert.equal(p.story().meta.status, "awaiting-approval");
+});
+
+test("a blocked story above the scenario limit cannot be approved again", (t) => {
+  const p = project(t);
+  makeReady(p);
+  p.fill("Acceptance Criteria", scenarioBlock(15, "Extra"));
+  p.force("blocked");
+  assert.throws(() => p.factory("approve", "1"), TOO_MANY_SCENARIOS);
+  assert.equal(p.story().meta.status, "blocked");
+});
+
 test("bugs need reproduction details", (t) => {
   const p = project(t);
   p.edit((story) => {

@@ -10,7 +10,12 @@ export interface Config {
   language: string;
   /** Command per check name. `null` switches a check off on purpose. */
   commands: Record<string, string | null>;
-  limits: { reviewRetries: number; qaRetries: number; splitThresholdTokens: number };
+  limits: {
+    reviewRetries: number;
+    qaRetries: number;
+    splitThresholdTokens: number;
+    maxScenarios: number;
+  };
   git: { branchPrefix: string; baseBranch: string };
   /** Extra criteria, judged by an agent and ticked in the story file. */
   definitionOfReady: string[];
@@ -23,7 +28,7 @@ export const DEFAULTS: Config = {
   idPrefix: "SF",
   language: "en",
   commands: {},
-  limits: { reviewRetries: 3, qaRetries: 3, splitThresholdTokens: 1_500_000 },
+  limits: { reviewRetries: 3, qaRetries: 3, splitThresholdTokens: 1_500_000, maxScenarios: 16 },
   git: { branchPrefix: "story/", baseBranch: "main" },
   definitionOfReady: [],
   definitionOfDone: [],
