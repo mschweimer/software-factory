@@ -2,7 +2,7 @@
 id: SF-0002
 title: "Guard the human gates with a hook"
 type: tech-story
-status: awaiting-merge
+status: done
 priority: 2
 forecast_tokens: 1100000
 actual_tokens: 0
@@ -11,7 +11,7 @@ pr: https://github.com/mschweimer/software-factory/pull/6
 review_retries: 1
 qa_retries: 0
 created: 2026-12-10
-updated: 2026-12-13
+updated: 2026-12-16
 ---
 
 ## Story
@@ -645,3 +645,4 @@ Checks: test passed (94/94), lint passed, typecheck passed
 - 2026-12-13T22:30Z in-progress → review (Developer)
 - 2026-12-13T22:33Z review → qa (Reviewer)
 - 2026-12-13T22:41Z qa → awaiting-merge (QA)
+- 2026-12-16T20:59Z awaiting-merge → done (Factory)
