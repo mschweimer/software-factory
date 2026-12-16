@@ -2,7 +2,7 @@
 id: SF-0015
 title: "Reject stories with too many scenarios in the Definition of Ready"
 type: tech-story
-status: in-progress
+status: review
 priority: 1
 forecast_tokens: 250000
 actual_tokens: 0
@@ -136,11 +136,13 @@ Scenario: An invalid limit is reported
 
 **Tasks.**
 
-- [ ] T1: Check the scenario limit in the Definition of Ready. `plugin/cli/config.ts`: add `maxScenarios` to `Config.limits` and `DEFAULTS.limits` (16). `plugin/cli/gates.ts`: add `scenarioCountFits` and call it in `definitionOfReady` next to `forecastFits`. Tests in `test/workflow.test.ts`, with a small generator for n uniquely named, complete scenarios in the test file (`fill` appends to the section, so `makeReady`'s two scenarios plus 14 generated ones give 16, one more gives 17): (a) with the default config, i.e. no `limits` entry, 16 scenarios pass the move to `awaiting-approval` and 17 are refused with a message matching 17, 16 and "split the story" (scenarios "within the limit", "above the limit", "default limit"); (b) with `limits: { maxScenarios: 20 }`, 17 scenarios pass the move (scenario "own limit"); (c) a story forced to `blocked` with 17 scenarios is refused by `factory approve` with the same message and stays `blocked` (scenario "blocked story"). In `test/story.test.ts`, extend the table in "configuration mistakes are named" with `[{ limits: { maxScenarios: "many" } }, /"limits.maxScenarios" must be a whole number/]` (scenario "invalid limit").
-- [ ] T2: Show the limit to the Product Owner. `plugin/cli/commands/stories.ts`, `describe`: add `maxScenarios`. `plugin/agents/product-owner.md`, section "How you decide": one rule that the Product Owner proposes a split in its report when the acceptance criteria have more scenarios than `maxScenarios` from `show`, because the factory refuses such a story. Test in `test/workflow.test.ts`: a project with `limits: { maxScenarios: 20 }` prints `"maxScenarios": 20` in `factory show` (scenario "The Product Owner sees the scenario limit"); extending the existing test "show lists the principles and init writes the standard ones" with its own project is fine, a separate small test is clearer.
-- [ ] T3: Document the limit (Definition of Done). `README.md`, configuration table: a row `limits.maxScenarios` ("A story with more acceptance scenarios must be split; a Scenario Outline counts once", default `16`) next to `limits.splitThresholdTokens`. `docs/concept.md` section 5.3: a Definition of Ready line "No more scenarios than `limits.maxScenarios`", and make clear that "again on approval" includes a re-approval from `blocked`; section 14: `"maxScenarios": 16` in the example `limits`. `plugin/templates/factory.config.json`: `"maxScenarios": 16` in `limits`, so `factory init` writes it. Check: `npm test`, `npm run typecheck`, `npm run lint`.
+- [x] T1: Check the scenario limit in the Definition of Ready. `plugin/cli/config.ts`: add `maxScenarios` to `Config.limits` and `DEFAULTS.limits` (16). `plugin/cli/gates.ts`: add `scenarioCountFits` and call it in `definitionOfReady` next to `forecastFits`. Tests in `test/workflow.test.ts`, with a small generator for n uniquely named, complete scenarios in the test file (`fill` appends to the section, so `makeReady`'s two scenarios plus 14 generated ones give 16, one more gives 17): (a) with the default config, i.e. no `limits` entry, 16 scenarios pass the move to `awaiting-approval` and 17 are refused with a message matching 17, 16 and "split the story" (scenarios "within the limit", "above the limit", "default limit"); (b) with `limits: { maxScenarios: 20 }`, 17 scenarios pass the move (scenario "own limit"); (c) a story forced to `blocked` with 17 scenarios is refused by `factory approve` with the same message and stays `blocked` (scenario "blocked story"). In `test/story.test.ts`, extend the table in "configuration mistakes are named" with `[{ limits: { maxScenarios: "many" } }, /"limits.maxScenarios" must be a whole number/]` (scenario "invalid limit").
+- [x] T2: Show the limit to the Product Owner. `plugin/cli/commands/stories.ts`, `describe`: add `maxScenarios`. `plugin/agents/product-owner.md`, section "How you decide": one rule that the Product Owner proposes a split in its report when the acceptance criteria have more scenarios than `maxScenarios` from `show`, because the factory refuses such a story. Test in `test/workflow.test.ts`: a project with `limits: { maxScenarios: 20 }` prints `"maxScenarios": 20` in `factory show` (scenario "The Product Owner sees the scenario limit"); extending the existing test "show lists the principles and init writes the standard ones" with its own project is fine, a separate small test is clearer.
+- [x] T3: Document the limit (Definition of Done). `README.md`, configuration table: a row `limits.maxScenarios` ("A story with more acceptance scenarios must be split; a Scenario Outline counts once", default `16`) next to `limits.splitThresholdTokens`. `docs/concept.md` section 5.3: a Definition of Ready line "No more scenarios than `limits.maxScenarios`", and make clear that "again on approval" includes a re-approval from `blocked`; section 14: `"maxScenarios": 16` in the example `limits`. `plugin/templates/factory.config.json`: `"maxScenarios": 16` in `limits`, so `factory init` writes it. Check: `npm test`, `npm run typecheck`, `npm run lint`.
 
 ## Review
+
+### Round 1
 
 ## QA Report
 
@@ -152,3 +154,4 @@ Scenario: An invalid limit is reported
 - 2026-12-16T21:07Z awaiting-approval → ready (Human)
 - 2026-12-16T21:08Z ready → planning (Architect)
 - 2026-12-16T21:09Z planning → in-progress (Architect)
+- 2026-12-16T21:17Z in-progress → review (Developer)
