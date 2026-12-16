@@ -2,7 +2,7 @@
 id: SF-0015
 title: "Reject stories with too many scenarios in the Definition of Ready"
 type: tech-story
-status: review
+status: qa
 priority: 1
 forecast_tokens: 250000
 actual_tokens: 0
@@ -144,7 +144,29 @@ Scenario: An invalid limit is reported
 
 ### Round 1
 
+- **Note** `plugin/skills/story/SKILL.md:16` — the `story` skill follows the Product Owner's "How you decide", whose new rule refers to `maxScenarios` from `show`, but the skill never runs `show` (only `list`, `new`, `set`, `save`). A new story with too many scenarios is therefore only caught in refinement, which is what the story asks for; telling the skill to read the limit would catch it one step earlier.
+- **Note** `test/workflow.test.ts:119` — `check <id> dor` is not tested with the scenario limit. It calls the same `definitionOfReady`, so the behaviour is covered by construction, and the story has no scenario for it.
+
+Verified: `npm test` (98 pass), `npm run typecheck` and `npm run lint` are clean. Every scenario has a test that fails when the behaviour breaks: `>` changed to `>=` fails the 16-scenario move, a different default fails the 17-scenario refusal with the default config, dropping `scenarioCountFits` fails the refusal and the blocked re-approval, dropping the `show` field fails the `show` test, and the config table case fails without the limit in `DEFAULTS.limits` (it would then be reported as an unknown key). README, concept 5.3 and 14 and the `init` template are updated as the Definition of Done asks.
+
+- [x] Single responsibility: every module, class and function has one reason to change — `scenarioCountFits` only decides whether the count fits; counting stays in `scenarios`, the default in `config.ts`
+- [x] Open/closed: new behaviour is added next to existing code, without rewriting unrelated parts of it — one new problem function added to the list in `definitionOfReady`, one field in `describe`, no caller changed
+- [x] Liskov substitution: every implementation can replace what it implements without surprising the caller — no subtypes or implementations of an interface in this change
+- [x] Interface segregation: no caller depends on functions, methods or fields it does not use — `show` gets only `maxScenarios`, not the whole `limits` object
+- [x] Dependency inversion: domain logic does not depend on details such as I/O, frameworks or the command line — `scenarioCountFits` works on `Story` and `Config` only, without I/O
+- [x] Meaningful names: names say what things are and do, without abbreviations or a comment to explain them — `scenarioCountFits`, `maxScenarios`, `scenarioBlock`, `TOO_MANY_SCENARIOS` follow the naming of `forecastFits` and the existing limits
+- [x] Small functions: every function does one thing on one level of abstraction — `scenarioCountFits` and `scenarioBlock` are a few lines each, each test checks one scenario group
+- [x] No duplication: every piece of logic and knowledge exists once — counting reuses `scenarios(story)`, validation reuses the loop in `invalidValues`, the refusal message is shared in the tests through `TOO_MANY_SCENARIOS`
+- [x] No dead code: no unused code, commented-out code or leftover debug output — every added function, constant and field is used
+- [x] Comments explain why, not what — the only new comment is the helper's doc comment, in the style of the existing helpers in `test/helpers.ts`; nothing else needs explaining
+- [x] Explicit errors: nothing fails silently, and errors say what went wrong — the refusal names the count, the limit and the split; an invalid limit is named as `"limits.maxScenarios" must be a whole number`
+- [x] Keep it simple: no abstraction, option or generality without a current use — no switch-off option, no second Definition of Ready variant, no new validation code
+
+**Verdict:** approved
+
 ## QA Report
+
+### Round 1
 
 ## Log
 
@@ -155,3 +177,4 @@ Scenario: An invalid limit is reported
 - 2026-12-16T21:08Z ready → planning (Architect)
 - 2026-12-16T21:09Z planning → in-progress (Architect)
 - 2026-12-16T21:17Z in-progress → review (Developer)
+- 2026-12-16T21:20Z review → qa (Reviewer)
