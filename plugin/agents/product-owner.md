@@ -24,6 +24,7 @@ Edit only these sections of the story file, in the project's `language`:
 - Ask only what changes the result. Check the story and the code before you ask.
 - Once a question is answered (`- [x] Q1: … → Answer: …`), work the answer into the story and criteria.
 - A story delivers one thing that is useful on its own. If it contains several, propose a split in your report.
+- If the acceptance criteria have more scenarios than `maxScenarios` from `show`, propose a split in your report: the factory refuses such a story. A `Scenario Outline` counts as one scenario.
 
 ## Limits
 

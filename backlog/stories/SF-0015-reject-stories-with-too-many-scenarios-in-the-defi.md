@@ -2,12 +2,12 @@
 id: SF-0015
 title: "Reject stories with too many scenarios in the Definition of Ready"
 type: tech-story
-status: ready
+status: awaiting-merge
 priority: 1
 forecast_tokens: 250000
 actual_tokens: 0
-branch: null
-pr: null
+branch: story/SF-0015-reject-stories-with-too-many-scenarios-in-the-defi
+pr: https://github.com/mschweimer/software-factory/pull/7
 review_retries: 0
 qa_retries: 0
 created: 2026-12-15
@@ -124,9 +124,62 @@ Scenario: An invalid limit is reported
 
 <!-- Architect, during planning: approach, then tasks as "- [ ] T1: ..." -->
 
+**Approach.** The limit is one more problem function in the Definition of Ready, next to `forecastFits` in `plugin/cli/gates.ts`. `definitionOfReady` is the single check behind the gate `"refinement awaiting-approval"`, `approve` (from `awaiting-approval` and `blocked`) and `check <id> dor`, so all three get the limit without changing a caller. The number comes from `config.limits.maxScenarios` (`plugin/cli/config.ts`), where the existing merge with `DEFAULTS` supplies 16 and the existing loop in `invalidValues` already rejects anything that is not a whole number of 0 or more. `factory show` passes the one limit the Product Owner needs on to the agents; the Product Owner prompt tells it what to do with it.
+
+**Responsibilities and dependencies.**
+
+- `gates.ts`: a new `scenarioCountFits(story, config): Problems` decides whether the count fits. It counts with the existing `scenarios(story)` from `sections.ts` (an outline is one scenario, `Examples` rows are not counted), so there is still only one way to count. Message in the style of `forecastFits`: `17 scenarios are more than the limit of 16: split the story`. Domain logic only; no I/O.
+- `config.ts`: owns the name, the type and the default of the limit (`maxScenarios: number` in `Config.limits`, `maxScenarios: 16` in `DEFAULTS.limits`). No new validation code.
+- `commands/stories.ts`, `describe`: adds one top-level field `maxScenarios: config.limits.maxScenarios`, not the whole `limits` object, because no agent uses the other limits (interface segregation). `expect` reuses `describe` and gets the field too.
+- No refactoring is needed first: the touched code follows the principles. The duplicated limit names in the `Config` type and `DEFAULTS` stay, as noted in the Technical Notes.
+- `plugin/skills/story/SKILL.md` stays unchanged: the story says the Product Owner learns the limit during refinement, and the `refine` skill starts the Product Owner agent, which runs `show`.
+
+**Tasks.**
+
+- [x] T1: Check the scenario limit in the Definition of Ready. `plugin/cli/config.ts`: add `maxScenarios` to `Config.limits` and `DEFAULTS.limits` (16). `plugin/cli/gates.ts`: add `scenarioCountFits` and call it in `definitionOfReady` next to `forecastFits`. Tests in `test/workflow.test.ts`, with a small generator for n uniquely named, complete scenarios in the test file (`fill` appends to the section, so `makeReady`'s two scenarios plus 14 generated ones give 16, one more gives 17): (a) with the default config, i.e. no `limits` entry, 16 scenarios pass the move to `awaiting-approval` and 17 are refused with a message matching 17, 16 and "split the story" (scenarios "within the limit", "above the limit", "default limit"); (b) with `limits: { maxScenarios: 20 }`, 17 scenarios pass the move (scenario "own limit"); (c) a story forced to `blocked` with 17 scenarios is refused by `factory approve` with the same message and stays `blocked` (scenario "blocked story"). In `test/story.test.ts`, extend the table in "configuration mistakes are named" with `[{ limits: { maxScenarios: "many" } }, /"limits.maxScenarios" must be a whole number/]` (scenario "invalid limit").
+- [x] T2: Show the limit to the Product Owner. `plugin/cli/commands/stories.ts`, `describe`: add `maxScenarios`. `plugin/agents/product-owner.md`, section "How you decide": one rule that the Product Owner proposes a split in its report when the acceptance criteria have more scenarios than `maxScenarios` from `show`, because the factory refuses such a story. Test in `test/workflow.test.ts`: a project with `limits: { maxScenarios: 20 }` prints `"maxScenarios": 20` in `factory show` (scenario "The Product Owner sees the scenario limit"); extending the existing test "show lists the principles and init writes the standard ones" with its own project is fine, a separate small test is clearer.
+- [x] T3: Document the limit (Definition of Done). `README.md`, configuration table: a row `limits.maxScenarios` ("A story with more acceptance scenarios must be split; a Scenario Outline counts once", default `16`) next to `limits.splitThresholdTokens`. `docs/concept.md` section 5.3: a Definition of Ready line "No more scenarios than `limits.maxScenarios`", and make clear that "again on approval" includes a re-approval from `blocked`; section 14: `"maxScenarios": 16` in the example `limits`. `plugin/templates/factory.config.json`: `"maxScenarios": 16` in `limits`, so `factory init` writes it. Check: `npm test`, `npm run typecheck`, `npm run lint`.
+
 ## Review
 
+### Round 1
+
+- **Note** `plugin/skills/story/SKILL.md:16` — the `story` skill follows the Product Owner's "How you decide", whose new rule refers to `maxScenarios` from `show`, but the skill never runs `show` (only `list`, `new`, `set`, `save`). A new story with too many scenarios is therefore only caught in refinement, which is what the story asks for; telling the skill to read the limit would catch it one step earlier.
+- **Note** `test/workflow.test.ts:119` — `check <id> dor` is not tested with the scenario limit. It calls the same `definitionOfReady`, so the behaviour is covered by construction, and the story has no scenario for it.
+
+Verified: `npm test` (98 pass), `npm run typecheck` and `npm run lint` are clean. Every scenario has a test that fails when the behaviour breaks: `>` changed to `>=` fails the 16-scenario move, a different default fails the 17-scenario refusal with the default config, dropping `scenarioCountFits` fails the refusal and the blocked re-approval, dropping the `show` field fails the `show` test, and the config table case fails without the limit in `DEFAULTS.limits` (it would then be reported as an unknown key). README, concept 5.3 and 14 and the `init` template are updated as the Definition of Done asks.
+
+- [x] Single responsibility: every module, class and function has one reason to change — `scenarioCountFits` only decides whether the count fits; counting stays in `scenarios`, the default in `config.ts`
+- [x] Open/closed: new behaviour is added next to existing code, without rewriting unrelated parts of it — one new problem function added to the list in `definitionOfReady`, one field in `describe`, no caller changed
+- [x] Liskov substitution: every implementation can replace what it implements without surprising the caller — no subtypes or implementations of an interface in this change
+- [x] Interface segregation: no caller depends on functions, methods or fields it does not use — `show` gets only `maxScenarios`, not the whole `limits` object
+- [x] Dependency inversion: domain logic does not depend on details such as I/O, frameworks or the command line — `scenarioCountFits` works on `Story` and `Config` only, without I/O
+- [x] Meaningful names: names say what things are and do, without abbreviations or a comment to explain them — `scenarioCountFits`, `maxScenarios`, `scenarioBlock`, `TOO_MANY_SCENARIOS` follow the naming of `forecastFits` and the existing limits
+- [x] Small functions: every function does one thing on one level of abstraction — `scenarioCountFits` and `scenarioBlock` are a few lines each, each test checks one scenario group
+- [x] No duplication: every piece of logic and knowledge exists once — counting reuses `scenarios(story)`, validation reuses the loop in `invalidValues`, the refusal message is shared in the tests through `TOO_MANY_SCENARIOS`
+- [x] No dead code: no unused code, commented-out code or leftover debug output — every added function, constant and field is used
+- [x] Comments explain why, not what — the only new comment is the helper's doc comment, in the style of the existing helpers in `test/helpers.ts`; nothing else needs explaining
+- [x] Explicit errors: nothing fails silently, and errors say what went wrong — the refusal names the count, the limit and the split; an invalid limit is named as `"limits.maxScenarios" must be a whole number`
+- [x] Keep it simple: no abstraction, option or generality without a current use — no switch-off option, no second Definition of Ready variant, no new validation code
+
+**Verdict:** approved
+
 ## QA Report
+
+### Round 1
+
+- [x] A story within the scenario limit is ready — temporary project, default config, 16 scenarios: `check 1 dor` printed "Definition of Ready: met", `transition 1 awaiting-approval` succeeded; also 15 scenarios plus one `Scenario Outline` with 50 `Examples` rows passed (counted as 16)
+- [x] A story above the scenario limit is refused — 17 scenarios: `transition 1 awaiting-approval` exited 1 with "17 scenarios are more than the limit of 16: split the story", status stayed `refinement`; 16 scenarios plus an outline (17) refused the same way
+- [x] The default limit applies without a config entry — refused with limit 16 both with no `limits` block and with an empty `"limits": {}`
+- [x] A project sets its own limit — `"maxScenarios": 20` with 17 scenarios: move to `awaiting-approval` succeeded
+- [x] A blocked story above the limit cannot be approved again — story in `blocked` with 17 scenarios: `approve 1` exited 1 with the same message, status stayed `blocked`; `approve` from `awaiting-approval` refused too
+- [x] The Product Owner sees the scenario limit — `show 1` printed `"maxScenarios": 20` with the limit set, `16` without it; `factory init` writes `"maxScenarios": 16` into the template config
+- [x] An invalid limit is reported — `"many"`, `-1`, `1.5`, `null`, `"16"`, `true` and `[]` each made `check` and `list` exit 1 with `"limits.maxScenarios" must be a whole number`; `0` refuses every story with a clear message, `1e9` accepts
+- [x] Skills, agents and documentation match the new behaviour — README configuration table, `docs/concept.md` 5.3 (including re-approval from `blocked`) and 14, `plugin/templates/factory.config.json` and the split rule in `plugin/agents/product-owner.md` are updated
+
+Checks: test passed (98 of 98), lint passed, typecheck passed
+
+**Verdict:** passed
 
 ## Log
 
@@ -134,3 +187,8 @@ Scenario: An invalid limit is reported
 - 2026-12-16T21:00Z draft → refinement (Product Owner)
 - 2026-12-16T21:06Z refinement → awaiting-approval (Architect)
 - 2026-12-16T21:07Z awaiting-approval → ready (Human)
+- 2026-12-16T21:08Z ready → planning (Architect)
+- 2026-12-16T21:09Z planning → in-progress (Architect)
+- 2026-12-16T21:17Z in-progress → review (Developer)
+- 2026-12-16T21:20Z review → qa (Reviewer)
+- 2026-12-16T21:22Z qa → awaiting-merge (QA)

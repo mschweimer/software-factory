@@ -163,6 +163,7 @@ test("configuration mistakes are named", () => {
     [{ typo: 1 }, /unknown key "typo"/],
     [{ limits: { reviewRetries: -1 } }, /limits.reviewRetries/],
     [{ limits: { other: 1 } }, /unknown key "limits.other"/],
+    [{ limits: { maxScenarios: "many" } }, /"limits.maxScenarios" must be a whole number/],
     [{ git: { baseBranch: "" } }, /git.baseBranch/],
     [{ commands: { test: "" } }, /commands.test/],
     [{ definitionOfDone: "x" }, /definitionOfDone/],
