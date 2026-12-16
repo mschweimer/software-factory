@@ -168,6 +168,19 @@ Verified: `npm test` (98 pass), `npm run typecheck` and `npm run lint` are clean
 
 ### Round 1
 
+- [x] A story within the scenario limit is ready — temporary project, default config, 16 scenarios: `check 1 dor` printed "Definition of Ready: met", `transition 1 awaiting-approval` succeeded; also 15 scenarios plus one `Scenario Outline` with 50 `Examples` rows passed (counted as 16)
+- [x] A story above the scenario limit is refused — 17 scenarios: `transition 1 awaiting-approval` exited 1 with "17 scenarios are more than the limit of 16: split the story", status stayed `refinement`; 16 scenarios plus an outline (17) refused the same way
+- [x] The default limit applies without a config entry — refused with limit 16 both with no `limits` block and with an empty `"limits": {}`
+- [x] A project sets its own limit — `"maxScenarios": 20` with 17 scenarios: move to `awaiting-approval` succeeded
+- [x] A blocked story above the limit cannot be approved again — story in `blocked` with 17 scenarios: `approve 1` exited 1 with the same message, status stayed `blocked`; `approve` from `awaiting-approval` refused too
+- [x] The Product Owner sees the scenario limit — `show 1` printed `"maxScenarios": 20` with the limit set, `16` without it; `factory init` writes `"maxScenarios": 16` into the template config
+- [x] An invalid limit is reported — `"many"`, `-1`, `1.5`, `null`, `"16"`, `true` and `[]` each made `check` and `list` exit 1 with `"limits.maxScenarios" must be a whole number`; `0` refuses every story with a clear message, `1e9` accepts
+- [x] Skills, agents and documentation match the new behaviour — README configuration table, `docs/concept.md` 5.3 (including re-approval from `blocked`) and 14, `plugin/templates/factory.config.json` and the split rule in `plugin/agents/product-owner.md` are updated
+
+Checks: test passed (98 of 98), lint passed, typecheck passed
+
+**Verdict:** passed
+
 ## Log
 
 - 2026-12-15T22:20Z created (Product Owner)
