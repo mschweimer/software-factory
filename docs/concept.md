@@ -196,9 +196,10 @@ A new round is opened by the CLI whenever a story enters review or QA. An old ve
 
 Both are checked by the CLI and block the transition when they are not met. A project can add its own criteria in `factory.config.json`; agents judge those and tick them in the story file.
 
-**Definition of Ready** (`refinement` → `awaiting-approval`, and again on approval):
+**Definition of Ready** (`refinement` → `awaiting-approval`, and again on every approval, including a re-approval from `blocked`):
 - Story text present; for bugs also reproduction steps, expected and actual behaviour
 - At least one Gherkin scenario, each with a unique name, a When and a Then
+- No more scenarios than `limits.maxScenarios`; a Scenario Outline counts once
 - No open questions
 - Token forecast set and not above the split threshold
 
@@ -348,7 +349,8 @@ backlog/*.md ── file watcher ──┤
   "limits": {
     "reviewRetries": 3,
     "qaRetries": 3,
-    "splitThresholdTokens": 1500000
+    "splitThresholdTokens": 1500000,
+    "maxScenarios": 16
   },
   "git": {
     "branchPrefix": "story/",

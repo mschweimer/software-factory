@@ -9,7 +9,8 @@
   "limits": {
     "reviewRetries": 3,
     "qaRetries": 3,
-    "splitThresholdTokens": 1500000
+    "splitThresholdTokens": 1500000,
+    "maxScenarios": 16
   },
   "git": {
     "branchPrefix": "story/",

@@ -52,6 +52,7 @@ claude plugin update factory@software-factory
 | `commands` | Checks that must pass before a story is done, as name and command. `null` switches one off. | |
 | `limits.reviewRetries`, `limits.qaRetries` | How often review or QA may send a story back | `3` |
 | `limits.splitThresholdTokens` | A story with a higher forecast must be split | `1500000` |
+| `limits.maxScenarios` | A story with more acceptance scenarios must be split; a Scenario Outline counts once | `16` |
 | `git.branchPrefix` | Prefix of story branches | `"story/"` |
 | `git.baseBranch` | Branch that stories start from and are merged into | `"main"` |
 | `definitionOfReady`, `definitionOfDone` | Extra criteria in plain text, judged by agents | `[]` |
