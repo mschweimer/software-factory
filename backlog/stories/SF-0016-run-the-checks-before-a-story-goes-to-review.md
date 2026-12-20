@@ -2,7 +2,7 @@
 id: SF-0016
 title: "Run the checks before a story goes to review"
 type: tech-story
-status: review
+status: qa
 priority: 1
 forecast_tokens: 350000
 actual_tokens: 0
@@ -312,7 +312,28 @@ calls, instead of adding more copies. No further refactoring is needed.
 
 ### Round 1
 
+- **Note** `test/workflow.test.ts:330` and `test/workflow.test.ts:350` — "write `factory.config.json`, then commit it" now appears twice; a small `p.configure(config)` helper next to `p.write` would keep the sequence in one place if a third test needs it.
+- **Note** `test/workflow.test.ts:315` — the plan's decision that the checks run even when tasks are open (`readyForReview` in `plugin/cli/gates.ts:72`) has no test; an open `T1` plus a failing command reaching the refusal with both "Open task" and `Command "test" failed` would pin it.
+- **Note** `plugin/skills/implement/SKILL.md:19` — the loop "start `factory:developer` again, then try the move again" has no bound of its own; each restart is a fresh Developer, so its "three failed attempts" rule does not count across restarts. When the Developer's own check run passes but the one in `transition` fails (for example a slow suite that times out in the Developer's shell), the skill can loop. Accepted in planning; worth watching.
+- **Note** `plugin/agents/developer.md:16` — step 3 runs the checks with the shell tool's default timeout of 2 minutes, so a slow suite can look failed to the Developer too. Outside the scenarios of this story.
+- [x] Single responsibility: every module, class and function has one reason to change — `readyForReview` only composes the gate; running the commands stays in `checks.ts`, wiring in `workflow.ts`
+- [x] Open/closed: new behaviour is added next to existing code, without rewriting unrelated parts of it — one new gate function and one table entry; `tasksDone`, `runCheckCommands` and `transition` are unchanged
+- [x] Liskov substitution: every implementation can replace what it implements without surprising the caller — `readyForReview` has the `Gate` signature and returns `Problems` like every other gate
+- [x] Interface segregation: no caller depends on functions, methods or fields it does not use — `readyForReview` takes only what the positional `Gate` signature forces (`_config` to reach `checkCommands`); `reachInProgress` exposes nothing beyond the project
+- [x] Dependency inversion: domain logic does not depend on details such as I/O, frameworks or the command line — `gates.ts` receives the lazy `checkCommands` and never spawns a process itself
+- [x] Meaningful names: names say what things are and do, without abbreviations or a comment to explain them — `readyForReview`, `reachInProgress`, `failing`, `review`
+- [x] Small functions: every function does one thing on one level of abstraction — `readyForReview` is one line; each new test checks one gate
+- [x] No duplication: every piece of logic and knowledge exists once — `runCheckCommands` and `tasksDone` are reused, `reachInProgress` replaces three inline copies and is used by `reachQa`; the repeated timeout sentence in the skills is the accepted per-prompt copy (Risks)
+- [x] No dead code: no unused code, commented-out code or leftover debug output — nothing unused left; `startStory` is still imported and used
+- [x] Comments explain why, not what — the comment on `readyForReview` says why it runs the checks even with open tasks
+- [x] Explicit errors: nothing fails silently, and errors say what went wrong — a failed command is refused with its name, command and output tail; missing `commands` is refused with how to switch one off; both are tested
+- [x] Keep it simple: no abstraction, option or generality without a current use — no new config field, subcommand or timeout logic; only one gate function and one test helper with three callers
+
+**Verdict:** approved
+
 ## QA Report
+
+### Round 1
 
 ## Log
 
@@ -323,3 +344,4 @@ calls, instead of adding more copies. No further refactoring is needed.
 - 2026-12-20T22:06Z ready → planning (Architect)
 - 2026-12-20T22:08Z planning → in-progress (Architect)
 - 2026-12-20T22:19Z in-progress → review (Developer)
+- 2026-12-20T22:22Z review → qa (Reviewer)
