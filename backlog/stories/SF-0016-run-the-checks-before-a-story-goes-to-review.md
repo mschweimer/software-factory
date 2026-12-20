@@ -2,7 +2,7 @@
 id: SF-0016
 title: "Run the checks before a story goes to review"
 type: tech-story
-status: awaiting-approval
+status: ready
 priority: 1
 forecast_tokens: 350000
 actual_tokens: 0
@@ -242,3 +242,4 @@ Scenario: Slow checks do not make the move to awaiting-merge look failed
 - 2026-12-15T22:20Z created (Product Owner)
 - 2026-12-20T21:57Z draft → refinement (Product Owner)
 - 2026-12-20T22:04Z refinement → awaiting-approval (Architect)
+- 2026-12-20T22:06Z awaiting-approval → ready (Human)
