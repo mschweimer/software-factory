@@ -115,11 +115,16 @@ export function startStory(p: Project): void {
   p.factory("start", "1");
 }
 
-/** Brings SF-0001 into QA. */
-export function reachQa(p: Project): void {
+/** Brings SF-0001 to in-progress with its only task ticked. */
+export function reachInProgress(p: Project): void {
   startStory(p);
   p.fill("Plan", "- [x] T1: Greet");
   p.factory("transition", "1", "in-progress", "--by", "Architect");
+}
+
+/** Brings SF-0001 into QA. */
+export function reachQa(p: Project): void {
+  reachInProgress(p);
   p.factory("transition", "1", "review", "--by", "Developer");
   p.fill("Review", "**Verdict:** approved");
   p.factory("transition", "1", "qa", "--by", "Reviewer");

@@ -49,7 +49,7 @@ claude plugin update factory@software-factory
 |---|---|---|
 | `idPrefix` | Prefix of story ids. Do not change it once stories exist. | `"SF"` |
 | `language` | Language of stories, documentation, code and commits | `"en"` |
-| `commands` | Checks that must pass before a story is done, as name and command. `null` switches one off. | |
+| `commands` | Checks that must pass before a story goes to review and before it is done, as name and command. `null` switches one off. | |
 | `limits.reviewRetries`, `limits.qaRetries` | How often review or QA may send a story back | `3` |
 | `limits.splitThresholdTokens` | A story with a higher forecast must be split | `1500000` |
 | `limits.maxScenarios` | A story with more acceptance scenarios must be split; a Scenario Outline counts once | `16` |
