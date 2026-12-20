@@ -46,7 +46,7 @@ Every process step also exists as a **skill that can be triggered manually**, so
 6. **Manual first, automated second.** The orchestrator only chains skills that also work on their own.
 7. **Framework, not project.** Nothing project-specific is hard-coded. Test commands, quality gates, budgets and limits come from a configuration file in the target project.
 8. **English artifacts.** Stories, documentation, code, comments and commits are written in English by default (`language` in the configuration).
-9. **Clean code by rule.** The Architect designs, the Developer writes and the Reviewer judges code against the project's `principles`: by default SOLID, Clean Code and, as a counterweight against over-engineering, KISS/YAGNI. The Reviewer judges every principle in its round, and the CLI approves a review only when each one is ticked. The factory's own CLI follows the same principles.
+9. **Clean code by rule.** The Architect designs, the Developer writes and the Reviewer judges code against the project's `principles`: by default SOLID, Clean Code and, as a counterweight against over-engineering, KISS/YAGNI. The Developer checks its change against the principles before it reports. The Reviewer's round stays the enforced check: the Reviewer judges every principle in it, and the CLI approves a review only when each one is ticked. The factory's own CLI follows the same principles.
 
 ## 4. Process overview
 
@@ -62,7 +62,7 @@ stateDiagram-v2
     ready --> refinement: human requests changes
     ready --> planning: /factory:plan, creates the branch
     planning --> in_progress: tasks written
-    in_progress --> review: tasks done and committed
+    in_progress --> review: tasks done, committed, checks pass
     review --> in_progress: changes requested
     review --> qa: approved
     qa --> in_progress: QA failed
@@ -194,7 +194,7 @@ A new round is opened by the CLI whenever a story enters review or QA. An old ve
 
 ### 5.3 Definition of Ready and Definition of Done
 
-Both are checked by the CLI and block the transition when they are not met. A project can add its own criteria in `factory.config.json`; agents judge those and tick them in the story file.
+The CLI checks them and blocks the transition when they are not met. A project can add its own criteria to the Definition of Ready and the Definition of Done in `factory.config.json`; agents judge those and tick them in the story file.
 
 **Definition of Ready** (`refinement` → `awaiting-approval`, and again on every approval, including a re-approval from `blocked`):
 - Story text present; for bugs also reproduction steps, expected and actual behaviour
@@ -202,6 +202,10 @@ Both are checked by the CLI and block the transition when they are not met. A pr
 - No more scenarios than `limits.maxScenarios`; a Scenario Outline counts once
 - No open questions
 - Token forecast set and not above the split threshold
+
+**Ready for review** (`in-progress` → `review`, also after review, QA or the human sent the story back):
+- All plan tasks ticked, everything committed
+- Configured check commands pass
 
 **Definition of Done** (`qa` → `awaiting-merge`):
 - All plan tasks ticked, everything committed

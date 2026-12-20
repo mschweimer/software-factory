@@ -4,7 +4,16 @@ import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { STATES, TRANSITIONS, TYPES } from "../plugin/cli/model.ts";
 import { section } from "../plugin/cli/sections.ts";
-import { GHERKIN, makeReady, NODE, type Project, project, reachQa, startStory } from "./helpers.ts";
+import {
+  GHERKIN,
+  makeReady,
+  NODE,
+  type Project,
+  project,
+  reachInProgress,
+  reachQa,
+  startStory,
+} from "./helpers.ts";
 
 /** The refusal of a bad filter value: it names the option and every value it allows. */
 const allowed = (option: string, values: readonly string[], value: string) =>
@@ -225,9 +234,7 @@ test("an old approval does not pass a new review round", (t) => {
 
 test("an approval needs every principle ticked in the review round", (t) => {
   const p = project(t, { ...NODE, principles: ["No duplication", "Small functions"] });
-  startStory(p);
-  p.fill("Plan", "- [x] T1: Greet");
-  p.factory("transition", "1", "in-progress", "--by", "Architect");
+  reachInProgress(p);
   p.factory("transition", "1", "review", "--by", "Developer");
   p.fill(
     "Review",
@@ -284,9 +291,7 @@ test("a story is sent back only with a matching verdict", (t) => {
 
 test("retries are limited and a new approval resets them", (t) => {
   const p = project(t, { ...NODE, limits: { reviewRetries: 1 } });
-  startStory(p);
-  p.fill("Plan", "- [x] T1: Greet");
-  p.factory("transition", "1", "in-progress", "--by", "X");
+  reachInProgress(p);
   const reject = () => {
     p.factory("transition", "1", "review", "--by", "Developer");
     p.fill("Review", "**Verdict:** changes-requested");
@@ -307,12 +312,49 @@ test("retries are limited and a new approval resets them", (t) => {
   assert.equal(p.story().meta.status, "planning");
 });
 
-test("Definition of Done checks scenarios, criteria, commands and the pull request", (t) => {
-  const p = project(t, {
-    commands: { test: 'node -e "process.exit(3)"', lint: null },
-    definitionOfDone: ["Docs updated"],
+test("the move to review runs the check commands", (t) => {
+  const failing = `node -e "console.log('boom'); process.exit(3)"`;
+  const p = project(t, { commands: { test: failing, lint: null } });
+  reachInProgress(p);
+  const review = () => p.factory("transition", "1", "review", "--by", "Developer");
+  assert.throws(review, (error: Error) => {
+    assert.ok(
+      error.message.includes(`Command "test" failed (${failing}):\n    boom`),
+      error.message,
+    );
+    assert.doesNotMatch(error.message, /lint/);
+    return true;
   });
+  assert.equal(p.story().meta.status, "in-progress");
+
+  p.write("factory.config.json", JSON.stringify({ commands: { test: "node -v", lint: null } }));
+  p.git("commit", "--quiet", "--all", "-m", "fix the checks");
+  review();
+  assert.equal(p.story().meta.status, "review");
+});
+
+test("a project without check commands cannot move to review", (t) => {
+  const p = project(t, {});
+  reachInProgress(p);
+  assert.throws(
+    () => p.factory("transition", "1", "review", "--by", "Developer"),
+    /No "commands" configured in factory\.config\.json \(set one to null to switch it off\)/,
+  );
+  assert.equal(p.story().meta.status, "in-progress");
+});
+
+test("Definition of Done checks scenarios, criteria, commands and the pull request", (t) => {
+  const definitionOfDone = ["Docs updated"];
+  const p = project(t, { ...NODE, definitionOfDone });
   reachQa(p);
+  p.write(
+    "factory.config.json",
+    JSON.stringify({
+      commands: { test: 'node -e "process.exit(3)"', lint: null },
+      definitionOfDone,
+    }),
+  );
+  p.git("commit", "--quiet", "--all", "-m", "failing check");
   p.fill("QA Report", "- [x] Say hello — seen\n- [ ] Say goodbye\n\n**Verdict:** passed");
   const finish = () => p.factory("transition", "1", "awaiting-merge", "--by", "QA");
   assert.throws(finish, (error: Error) => {

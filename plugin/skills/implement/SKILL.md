@@ -16,7 +16,7 @@ Story: $0
 1. Run `factory expect $0 in-progress`, then `factory base-pushed`. If the base branch is not pushed, ask the user to push it and stop. Never push it yourself: the factory rejects it.
 2. Start the agent `factory:developer` in the foreground: implement story $0. Say whether it starts fresh or has findings to fix.
 3. If the report starts with `BLOCKED:`, explain the problem to the user. If they decide to block the story, run `factory transition $0 blocked --by Developer --note "<what happened, what was tried, what to decide>"` and `factory save $0`.
-4. Otherwise run `factory transition $0 review --by Developer`. If it names open tasks or uncommitted changes, send the agent back to finish.
+4. Otherwise run `factory transition $0 review --by Developer` with the longest timeout the shell tool allows (600000 ms), because it runs the project's checks. If it is refused for open tasks, uncommitted changes or a failed command, start `factory:developer` again with the refusal message to fix, then try the move again. If that report starts with `BLOCKED:`, go to step 3.
 5. Run `factory save $0`.
 
 Tell the user what was built and any deviation from the plan. Next is `/factory:review $0`.

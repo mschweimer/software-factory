@@ -22,7 +22,7 @@ type Gate = (story: Story, config: Config, checkCommands: () => Problems) => Pro
 const GATES: Partial<Record<`${State} ${State}`, Gate>> = {
   "refinement awaiting-approval": definitionOfReady,
   "planning in-progress": planWritten,
-  "in-progress review": tasksDone,
+  "in-progress review": readyForReview,
   "review qa": reviewApproved,
   "review in-progress": (story) => rejected(story, "Review"),
   "qa in-progress": (story) => rejected(story, "QA Report"),
@@ -66,6 +66,11 @@ function tasksDone(story: Story): Problems {
     ...planWritten(story),
     ...openBoxes(section(story, "Plan")).map((task) => `Open task: ${task}`),
   ];
+}
+
+/** Runs the checks even when tasks are open, so that one refusal lists every problem. */
+function readyForReview(story: Story, _config: Config, checkCommands: () => Problems): Problems {
+  return [...tasksDone(story), ...checkCommands()];
 }
 
 function reviewApproved(story: Story, config: Config): Problems {
