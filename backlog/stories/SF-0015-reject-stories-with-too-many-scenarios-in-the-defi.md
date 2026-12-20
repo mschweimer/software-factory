@@ -2,7 +2,7 @@
 id: SF-0015
 title: "Reject stories with too many scenarios in the Definition of Ready"
 type: tech-story
-status: awaiting-merge
+status: done
 priority: 1
 forecast_tokens: 250000
 actual_tokens: 0
@@ -11,7 +11,7 @@ pr: https://github.com/mschweimer/software-factory/pull/7
 review_retries: 0
 qa_retries: 0
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 ## Story
@@ -192,3 +192,4 @@ Checks: test passed (98 of 98), lint passed, typecheck passed
 - 2026-12-16T21:17Z in-progress → review (Developer)
 - 2026-12-16T21:20Z review → qa (Reviewer)
 - 2026-12-16T21:22Z qa → awaiting-merge (QA)
+- 2026-12-20T21:57Z awaiting-merge → done (Factory)
