@@ -2,7 +2,7 @@
 id: SF-0016
 title: "Run the checks before a story goes to review"
 type: tech-story
-status: in-progress
+status: review
 priority: 1
 forecast_tokens: 350000
 actual_tokens: 0
@@ -263,7 +263,7 @@ calls, instead of adding more copies. No further refactoring is needed.
   rule "stop after three failed attempts at the same problem" limits the loop, so the skill adds
   no counter of its own.
 
-- [ ] T1: Run the check commands at `in-progress → review`. In `plugin/cli/gates.ts` add
+- [x] T1: Run the check commands at `in-progress → review`. In `plugin/cli/gates.ts` add
   `readyForReview` and use it for `"in-progress review"`. In `test/helpers.ts` add
   `reachInProgress(p)` (start the story, tick `T1`, move to `in-progress`) and let `reachQa` use it.
   In `test/workflow.test.ts`:
@@ -286,7 +286,7 @@ calls, instead of adding more copies. No further refactoring is needed.
   everything committed" and "Configured check commands pass". `README.md`: the `commands` row
   says the checks must pass before a story goes to review and before it is done.
   Proof: `npm test`, `npm run typecheck`, `npm run lint`.
-- [ ] T2: Make the skills handle the checks at the move. `plugin/skills/implement/SKILL.md`
+- [x] T2: Make the skills handle the checks at the move. `plugin/skills/implement/SKILL.md`
   step 4: run `factory transition $0 review --by Developer` with the longest timeout the shell
   tool allows (600000 ms), because it runs the project's checks; if it is refused for open tasks,
   uncommitted changes or a failed command, start `factory:developer` again with the refusal
@@ -296,7 +296,7 @@ calls, instead of adding more copies. No further refactoring is needed.
   transition is its own sentence (scenario 9). The `blocked` and `in-progress` transitions get
   no hint. Proof: QA reads both files and runs `/factory:implement` with a failing and with a slow
   (over 2 minutes, passing) check in a temporary project with `claude --plugin-dir`.
-- [ ] T3: Add the Developer's self-check. `plugin/agents/developer.md`: the intro says that fixing
+- [x] T3: Add the Developer's self-check. `plugin/agents/developer.md`: the intro says that fixing
   findings also follows steps 1 to 4 for each finding (code, tests, checks, commit). A new section
   "Before you report" applies after the last task and after the last finding: read the whole
   change of this run and check it against every principle from `show`, for example for
@@ -310,6 +310,8 @@ calls, instead of adding more copies. No further refactoring is needed.
 
 ## Review
 
+### Round 1
+
 ## QA Report
 
 ## Log
@@ -320,3 +322,4 @@ calls, instead of adding more copies. No further refactoring is needed.
 - 2026-12-20T22:06Z awaiting-approval → ready (Human)
 - 2026-12-20T22:06Z ready → planning (Architect)
 - 2026-12-20T22:08Z planning → in-progress (Architect)
+- 2026-12-20T22:19Z in-progress → review (Developer)
