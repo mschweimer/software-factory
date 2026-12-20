@@ -2,11 +2,11 @@
 id: SF-0016
 title: "Run the checks before a story goes to review"
 type: tech-story
-status: ready
+status: in-progress
 priority: 1
 forecast_tokens: 350000
 actual_tokens: 0
-branch: null
+branch: story/SF-0016-run-the-checks-before-a-story-goes-to-review
 pr: null
 review_retries: 0
 qa_retries: 0
@@ -233,6 +233,81 @@ Scenario: Slow checks do not make the move to awaiting-merge look failed
 
 <!-- Architect, during planning: approach, then tasks as "- [ ] T1: ..." -->
 
+**Approach.** The CLI already has everything for the checks: `runCheckCommands` in
+`plugin/cli/checks.ts` and the lazy `checkCommands` that `transition` hands to every gate. The
+`in-progress review` entry in `GATES` gets a named gate `readyForReview` that returns the problems
+of `tasksDone(story)` followed by `checkCommands()`, the same composition `qa awaiting-merge` uses.
+Everything else is prompt text: `/factory:implement` sends the Developer back on any refusal of
+the move to review, both skills give the calls that run the checks the longest shell timeout, and
+the Developer agent gets a self-check against the principles before it reports, for both paths
+(tasks finished, findings fixed).
+
+**Responsibilities and dependencies.** `gates.ts` stays domain logic: the gate knows only that
+checks must pass, not how they run; `checks.ts` keeps the I/O and `workflow.ts` keeps wiring them
+together, so no dependency changes direction. `checks.ts` is not touched. In the tests, the three
+steps "start, tick the plan, move to in-progress" exist inline in several tests and in `reachQa`;
+the new tests need them too, so T1 extracts them into a `reachInProgress` helper that `reachQa`
+calls, instead of adding more copies. No further refactoring is needed.
+
+**Decisions taken in planning.**
+
+- `readyForReview(story: Story, _config: Config, checkCommands: () => Problems)` has the `Gate`
+  signature so that it goes into the table by name, like `definitionOfReady` and `planWritten`.
+  It calls `checkCommands()` even when tasks are open, so one refusal lists every problem.
+- `/factory:qa` step 4 (`factory check $0 dod`) runs the same checks as step 7. Without the
+  timeout hint there, a slow suite would make step 4 look failed and scenario 9 could never reach
+  step 7, so step 4 gets the hint too.
+- The timeout hint names the value: "the longest timeout the shell tool allows (600000 ms)",
+  because it runs the project's checks. One sentence per call, no shared include (see Risks).
+- The skill sends the Developer back with the refusal message as it is; the Developer's own
+  rule "stop after three failed attempts at the same problem" limits the loop, so the skill adds
+  no counter of its own.
+
+- [ ] T1: Run the check commands at `in-progress → review`. In `plugin/cli/gates.ts` add
+  `readyForReview` and use it for `"in-progress review"`. In `test/helpers.ts` add
+  `reachInProgress(p)` (start the story, tick `T1`, move to `in-progress`) and let `reachQa` use it.
+  In `test/workflow.test.ts`:
+  - New test "the move to review runs the check commands" with
+    `{ commands: { test: 'node -e "console.log(\'boom\'); process.exit(3)"', lint: null } }`:
+    `reachInProgress`, the move to review throws with `Command "test" failed`, the command and
+    `boom`, and does not mention `lint`; the status stays `in-progress`. Then write a config with
+    `test: "node -v"` and `lint: null`, commit it, and the move succeeds to `review`
+    (scenarios 1, 2, 3).
+  - New test "a project without check commands cannot move to review": `project(t, {})`,
+    `reachInProgress`, the move throws `No "commands" configured` and `set one to null to switch
+    it off`; the status stays `in-progress` (scenario 4).
+  - Adapt "Definition of Done checks scenarios, criteria, commands and the pull request": start
+    with `NODE` plus `definitionOfDone`, `reachQa`, then write the config with the failing `test`
+    command and `lint: null` and commit it before `finish`, so the existing assertions hold.
+  - "missing commands do not pass silently" stays as it is.
+  Docs of the gate: `docs/concept.md` §4.1 label `in_progress --> review` becomes "tasks done,
+  committed, checks pass"; §5.3 gets a third block "**Ready for review** (`in-progress` →
+  `review`, also after review, QA or the human sent the story back)" with "All plan tasks ticked,
+  everything committed" and "Configured check commands pass". `README.md`: the `commands` row
+  says the checks must pass before a story goes to review and before it is done.
+  Proof: `npm test`, `npm run typecheck`, `npm run lint`.
+- [ ] T2: Make the skills handle the checks at the move. `plugin/skills/implement/SKILL.md`
+  step 4: run `factory transition $0 review --by Developer` with the longest timeout the shell
+  tool allows (600000 ms), because it runs the project's checks; if it is refused for open tasks,
+  uncommitted changes or a failed command, start `factory:developer` again with the refusal
+  message to fix, then try the move again; a `BLOCKED:` report goes to step 3 (scenarios 5, 8).
+  `plugin/skills/qa/SKILL.md`: step 4 (`factory check $0 dod`) and the `factory transition $0
+  awaiting-merge` call in step 7 get the same timeout sentence; step 7 is split so that the
+  transition is its own sentence (scenario 9). The `blocked` and `in-progress` transitions get
+  no hint. Proof: QA reads both files and runs `/factory:implement` with a failing and with a slow
+  (over 2 minutes, passing) check in a temporary project with `claude --plugin-dir`.
+- [ ] T3: Add the Developer's self-check. `plugin/agents/developer.md`: the intro says that fixing
+  findings also follows steps 1 to 4 for each finding (code, tests, checks, commit). A new section
+  "Before you report" applies after the last task and after the last finding: read the whole
+  change of this run and check it against every principle from `show`, for example for
+  duplicated code; fix what breaks one, run the checks and commit as in steps 3 and 4. The
+  closing report paragraph adds the self-check result: for each principle it fixed something
+  for, the principle's name and what it fixed, then one line that it found nothing for the
+  others; if it found nothing at all, one line saying so; never the principles one by one
+  (scenarios 6, 7). `docs/concept.md` principle 9 says the Developer checks its change against
+  the principles before it reports, and that the Reviewer's round stays the enforced check.
+  Proof: QA reads the file and checks a Developer report from a run in a temporary project.
+
 ## Review
 
 ## QA Report
@@ -243,3 +318,5 @@ Scenario: Slow checks do not make the move to awaiting-merge look failed
 - 2026-12-20T21:57Z draft → refinement (Product Owner)
 - 2026-12-20T22:04Z refinement → awaiting-approval (Architect)
 - 2026-12-20T22:06Z awaiting-approval → ready (Human)
+- 2026-12-20T22:06Z ready → planning (Architect)
+- 2026-12-20T22:08Z planning → in-progress (Architect)
