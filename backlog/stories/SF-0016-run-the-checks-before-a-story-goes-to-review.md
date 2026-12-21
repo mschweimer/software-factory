@@ -2,7 +2,7 @@
 id: SF-0016
 title: "Run the checks before a story goes to review"
 type: tech-story
-status: awaiting-merge
+status: done
 priority: 1
 forecast_tokens: 350000
 actual_tokens: 0
@@ -11,7 +11,7 @@ pr: https://github.com/mschweimer/software-factory/pull/8
 review_retries: 0
 qa_retries: 0
 created: 2026-12-15
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 ## Story
@@ -366,3 +366,4 @@ Notes (no failure):
 - 2026-12-20T22:19Z in-progress → review (Developer)
 - 2026-12-20T22:22Z review → qa (Reviewer)
 - 2026-12-20T22:43Z qa → awaiting-merge (QA)
+- 2026-12-21T21:21Z awaiting-merge → done (Factory)
