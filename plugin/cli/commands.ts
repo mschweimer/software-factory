@@ -17,8 +17,10 @@ const USAGE = `Usage: factory <command>
   set <id> <field> <value>            Set forecast_tokens, priority or pr
   check <id> dor|dod                  Check Definition of Ready or Definition of Done
   transition <id> <state> --by <role> [--note <text>]
+                                      Move the story and commit its file
   approve <id>                        Human approval; only through /factory:approve
-  start <id>                          Create the story branch and begin planning
+  start <id>                          Create the story branch, begin planning and commit
+                                      the story file there
   base-pushed                         Fail when the base branch has unpushed commits
   save <id> [--message <text>]        Commit the story file
   sync                                Mark merged stories as done

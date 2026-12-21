@@ -12,6 +12,7 @@ import {
   project,
   reachInProgress,
   reachQa,
+  refuseCommits,
   startStory,
 } from "./helpers.ts";
 
@@ -25,8 +26,11 @@ test("a story runs from draft to done", (t) => {
 
   p.factory("transition", "SF-0001", "refinement", "--by", "Product Owner");
   makeReady(p);
-  p.factory("transition", "sf-1", "awaiting-approval", "--by", "Architect");
-  p.factory("save", "1");
+  assert.equal(
+    p.factory("transition", "sf-1", "awaiting-approval", "--by", "Architect"),
+    "SF-0001: refinement → awaiting-approval. " +
+      "Committed on main: chore(backlog): SF-0001 awaiting-approval",
+  );
   assert.match(p.factory("approve", "1"), /approved and ready.*Committed on main/);
 
   p.factory("start", "1");
@@ -42,7 +46,6 @@ test("a story runs from draft to done", (t) => {
   p.fill("QA Report", "- [x] Say hello — seen\n- [x] Say goodbye — seen\n\n**Verdict:** passed");
   p.factory("set", "1", "pr", "https://github.com/x/y/pull/1");
   p.factory("transition", "1", "awaiting-merge", "--by", "QA");
-  p.factory("save", "1");
   assert.match(p.factory("sync"), /nothing synced/);
 
   p.git("switch", "--quiet", "main");
@@ -385,6 +388,153 @@ test("save commits nothing but the story file", (t) => {
   assert.equal(p.factory("save", "1"), "Nothing to commit.");
 });
 
+const STORY_FILE = "backlog/stories/SF-0001-greet-the-user.md";
+const STORY_BRANCH = "story/SF-0001-greet-the-user";
+
+/** The subject of the commit that HEAD points to. */
+const lastCommit = (p: Project) => p.git("log", "-1", "--format=%s").trim();
+const checkedOut = (p: Project) => p.git("branch", "--show-current").trim();
+const head = (p: Project) => p.git("rev-parse", "HEAD").trim();
+
+test("a transition commits the story file", (t) => {
+  const p = project(t);
+  reachInProgress(p);
+  assert.equal(
+    p.factory("transition", "1", "review", "--by", "Developer"),
+    `SF-0001: in-progress → review. Committed on ${STORY_BRANCH}: chore(backlog): SF-0001 review`,
+  );
+  assert.equal(checkedOut(p), STORY_BRANCH);
+  assert.equal(lastCommit(p), "chore(backlog): SF-0001 review");
+  assert.equal(p.git("status", "--porcelain"), "");
+});
+
+test("a move before planning is committed on the base branch", (t) => {
+  const p = project(t);
+  p.factory("transition", "1", "refinement", "--by", "Product Owner");
+  assert.equal(checkedOut(p), "main");
+  assert.equal(lastCommit(p), "chore(backlog): SF-0001 refinement");
+  assert.equal(p.git("status", "--porcelain"), "");
+});
+
+test("starting a story commits it on the new story branch", (t) => {
+  const p = project(t);
+  makeReady(p);
+  p.force("awaiting-approval");
+  p.factory("approve", "1");
+  const base = head(p);
+  assert.equal(
+    p.factory("start", "1"),
+    `SF-0001: planning on branch ${STORY_BRANCH}. ` +
+      `Committed on ${STORY_BRANCH}: chore(backlog): SF-0001 planning`,
+  );
+  assert.equal(checkedOut(p), STORY_BRANCH);
+  assert.equal(lastCommit(p), "chore(backlog): SF-0001 planning");
+  assert.equal(p.git("rev-parse", "main").trim(), base);
+});
+
+test("starting a story that already has its branch commits on that branch", (t) => {
+  const p = project(t);
+  startStory(p);
+  p.force("ready");
+  p.factory("start", "1");
+  assert.equal(checkedOut(p), STORY_BRANCH);
+  assert.equal(lastCommit(p), "chore(backlog): SF-0001 planning");
+  assert.equal(p.git("status", "--porcelain"), "");
+});
+
+test("a move to blocked is committed", (t) => {
+  const p = project(t);
+  reachInProgress(p);
+  p.factory("transition", "1", "blocked", "--by", "Developer", "--note", "stuck");
+  assert.equal(lastCommit(p), "chore(backlog): SF-0001 blocked");
+});
+
+test("the commit includes what the agents wrote into the story", (t) => {
+  const p = project(t);
+  reachInProgress(p);
+  p.factory("transition", "1", "review", "--by", "Developer");
+  p.fill("Review", "**Verdict:** approved");
+  p.factory("transition", "1", "qa", "--by", "Reviewer");
+  const committed = p.git("show", `HEAD:${STORY_FILE}`);
+  assert.match(committed, /^status: qa$/m);
+  assert.match(committed, /\*\*Verdict:\*\* approved/);
+  assert.equal(p.git("status", "--porcelain"), "");
+});
+
+test("a refused transition commits nothing", (t) => {
+  const p = project(t);
+  startStory(p);
+  const before = head(p);
+  const log = section(p.story(), "Log");
+  assert.throws(() => p.factory("transition", "1", "in-progress", "--by", "Architect"), /no task/);
+  assert.equal(head(p), before);
+  assert.equal(p.story().meta.status, "planning");
+  assert.equal(section(p.story(), "Log"), log);
+  assert.equal(p.git("status", "--porcelain"), "");
+});
+
+test("a move commits only the story file of the moved story", (t) => {
+  const p = project(t);
+  p.write("other.txt", "x");
+  p.factory("new", "--type", "bug", "--title", "Oops");
+  p.factory("transition", "1", "refinement", "--by", "Product Owner");
+  assert.equal(p.git("show", "--name-only", "--format=", "HEAD").trim(), STORY_FILE);
+  const changes = p.git("status", "--porcelain", "--untracked-files=all");
+  assert.match(changes, /^\?\? other\.txt$/m);
+  assert.match(changes, /^\?\? backlog\/stories\/SF-0002-oops\.md$/m);
+});
+
+/** The refusal of a move whose commit git refused with "hook says no". */
+function failedCommit(status: string, branch: string): (error: Error) => boolean {
+  return (error) => {
+    assert.match(error.message, new RegExp(`^SF-0001 is now in "${status}"`));
+    assert.match(error.message, /git commit failed: hook says no/);
+    assert.ok(
+      error.message.includes(
+        `Fix the cause on branch "${branch}", then run "factory save SF-0001"`,
+      ),
+      error.message,
+    );
+    return true;
+  };
+}
+
+test("a failed commit is reported and save commits the move later", (t) => {
+  const p = project(t);
+  const allowCommits = refuseCommits(p, "hook says no");
+  const before = head(p);
+  assert.throws(
+    () => p.factory("transition", "1", "refinement", "--by", "Product Owner"),
+    failedCommit("refinement", "main"),
+  );
+  assert.equal(p.story().meta.status, "refinement");
+  assert.match(p.git("status", "--porcelain"), new RegExp(STORY_FILE));
+  assert.equal(head(p), before);
+
+  allowCommits();
+  p.factory("save", "1");
+  assert.equal(lastCommit(p), "chore(backlog): SF-0001 refinement");
+  assert.equal(p.git("status", "--porcelain"), "");
+});
+
+test("a failed commit on start is reported and save commits it on the story branch", (t) => {
+  const p = project(t);
+  makeReady(p);
+  p.force("awaiting-approval");
+  p.factory("approve", "1");
+  const allowCommits = refuseCommits(p, "hook says no");
+  assert.throws(() => p.factory("start", "1"), failedCommit("planning", STORY_BRANCH));
+  assert.equal(checkedOut(p), STORY_BRANCH);
+  assert.equal(p.story().meta.status, "planning");
+  assert.match(p.git("status", "--porcelain"), new RegExp(STORY_FILE));
+
+  allowCommits();
+  assert.equal(
+    p.factory("save", "1"),
+    `Committed on ${STORY_BRANCH}: chore(backlog): SF-0001 planning`,
+  );
+});
+
 test("unpushed base commits are reported", (t) => {
   const p = project(t);
   assert.throws(() => p.factory("base-pushed"), /does not exist on origin/);
@@ -397,8 +547,8 @@ test("unpushed base commits are reported", (t) => {
 test("the list shows started stories with their real state", (t) => {
   const p = project(t);
   startStory(p);
-  p.factory("save", "1");
   p.git("switch", "--quiet", "main");
+  assert.equal(p.git("status", "--porcelain"), "");
   assert.equal(p.story().meta.status, "ready");
   assert.match(
     p.factory("list"),
@@ -470,8 +620,8 @@ test("the list filters by status and type", (t) => {
 test("the list filters a started story by its real status", (t) => {
   const p = filterBacklog(t);
   p.factory("start", "3");
-  p.factory("save", "3");
   p.git("switch", "--quiet", "main");
+  assert.equal(p.git("status", "--porcelain"), "");
   assert.equal(p.story("SF-0003").meta.status, "ready");
   assert.deepEqual(listed(p.factory("list", "--status", "planning")), ["SF-0003"]);
   assert.deepEqual(listed(p.factory("list", "--status", "ready")), []);

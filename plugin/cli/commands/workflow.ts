@@ -6,7 +6,14 @@ import { expectState, prepareEntry, recordMove, resetRetries } from "../lifecycl
 import { isState, Refusal, type State, TRANSITIONS } from "../model.ts";
 import type { Story } from "../story.ts";
 import { parseOptions, required } from "./args.ts";
-import { commitStory, requireCommittedCode, requireStoryBranch, storyBranch } from "./branches.ts";
+import {
+  backlogCommitMessage,
+  commitStory,
+  homeBranch,
+  requireCommittedCode,
+  requireStoryBranch,
+  storyBranch,
+} from "./branches.ts";
 import { type Context, storyArg } from "./context.ts";
 
 /** States in which the story's code is written on its branch. */
@@ -44,8 +51,8 @@ export function transition(args: string[], context: Context): string {
 
   prepareEntry(story, to, config);
   recordMove(story, to, by, note);
-  saveStory(story);
-  return `${story.meta.id}: ${from} → ${to}`;
+  const committed = commitMove(story, context);
+  return `${story.meta.id}: ${from} → ${to}. ${committed}`;
 }
 
 /** A blocked story needs the reason; every other move from a working state needs committed code. */
@@ -76,8 +83,7 @@ export function approve(args: string[], context: Context): string {
   demand("Definition of Ready", definitionOfReady(story, config));
   resetRetries(story);
   recordMove(story, "ready", "Human");
-  saveStory(story);
-  const committed = commitStory(story, root, config);
+  const committed = commitMove(story, context);
   return `${story.meta.id} "${story.meta.title}" is approved and ready. ${committed}`;
 }
 
@@ -99,8 +105,26 @@ export function start(args: string[], context: Context): string {
     story.meta.branch = branch;
   }
   recordMove(story, "planning", "Architect");
+  const committed = commitMove(story, context);
+  return `${story.meta.id}: planning on branch ${story.meta.branch}. ${committed}`;
+}
+
+/**
+ * Saves a moved story and commits it on its branch. A failed commit does not undo the move,
+ * so the refusal says that the story is already in its new state and how to commit it later.
+ */
+function commitMove(story: Story, { root, config }: Context): string {
   saveStory(story);
-  return `${story.meta.id}: planning on branch ${story.meta.branch}`;
+  try {
+    return commitStory(story, root, config);
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    const { id, status } = story.meta;
+    throw new Refusal(
+      `${id} is now in "${status}", but its story file is not committed: ${error.message}\n` +
+        `Fix the cause on branch "${homeBranch(story, config)}", then run "factory save ${id}".`,
+    );
+  }
 }
 
 /** `factory sync`: marks the stories whose pull request was merged as done. */
@@ -114,7 +138,7 @@ export function sync(_args: string[], { root, config }: Context): string {
   for (const story of merged) {
     recordMove(story, "done", "Factory");
     saveStory(story);
-    commitFile(root, story.file, `chore(backlog): ${story.meta.id} done`);
+    commitFile(root, story.file, backlogCommitMessage(story));
   }
   return merged.length === 0
     ? "Nothing to sync."
