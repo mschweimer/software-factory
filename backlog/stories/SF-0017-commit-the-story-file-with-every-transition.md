@@ -2,7 +2,7 @@
 id: SF-0017
 title: "Commit the story file with every transition"
 type: tech-story
-status: in-progress
+status: review
 priority: 1
 forecast_tokens: 350000
 actual_tokens: 0
@@ -271,7 +271,7 @@ Responsibilities and dependencies:
 
 **Tasks**
 
-- [ ] T1: The CLI commits the story file with every move.
+- [x] T1: The CLI commits the story file with every move.
   Files: `plugin/cli/commands/branches.ts` (`homeBranch`, `backlogCommitMessage`, both used in
   `requireStoryBranch` and `commitStory`), `plugin/cli/commands/workflow.ts` (`commitMove` with the
   failure message; `approve`, `transition` and `start` end with it; `sync` uses
@@ -317,7 +317,7 @@ Responsibilities and dependencies:
   In "a story runs from draft to done", drop the two `factory save` calls after `transition` and
   assert that `transition` names its commit once. `npm test`, `npm run typecheck` and
   `npm run lint` pass.
-- [ ] T2: Skills no longer save after a move.
+- [x] T2: Skills no longer save after a move.
   Files: `plugin/skills/implement/SKILL.md` (step 3 drops "and `factory save $0`", step 5 goes),
   `plugin/skills/plan/SKILL.md` (step 1: `factory start` "creates the story branch and commits the
   story there"; step 4 drops the `save`), `plugin/skills/qa/SKILL.md` (step 3: both bullets drop
@@ -334,6 +334,8 @@ Responsibilities and dependencies:
 
 ## Review
 
+### Round 1
+
 ## QA Report
 
 ## Log
@@ -344,3 +346,4 @@ Responsibilities and dependencies:
 - 2026-12-21T21:33Z awaiting-approval → ready (Human)
 - 2026-12-21T21:34Z ready → planning (Architect)
 - 2026-12-21T21:36Z planning → in-progress (Architect)
+- 2026-12-21T21:44Z in-progress → review (Developer)
