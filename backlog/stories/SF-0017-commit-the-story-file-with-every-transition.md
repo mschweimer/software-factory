@@ -2,11 +2,11 @@
 id: SF-0017
 title: "Commit the story file with every transition"
 type: tech-story
-status: ready
+status: in-progress
 priority: 1
 forecast_tokens: 350000
 actual_tokens: 0
-branch: null
+branch: story/SF-0017-commit-the-story-file-with-every-transition
 pr: null
 review_retries: 0
 qa_retries: 0
@@ -243,6 +243,95 @@ Scenario: Skills no longer save after a transition
 
 <!-- Architect, during planning: approach, then tasks as "- [ ] T1: ..." -->
 
+**Approach**
+
+The three moves in `plugin/cli/commands/workflow.ts` (`approve`, `transition`, `start`) end
+through one private helper `commitMove(story, context): string` that saves the story, commits it
+with `commitStory` and returns what `commitStory` reports. `transition` returns
+`"<id>: <from> → <to>. <committed>"`, `start` returns `"<id>: planning on branch <branch>. <committed>"`,
+`approve` keeps its text. When git refuses the commit, `commitMove` catches the `Refusal` and
+throws a new one that says the story is now in its new state, quotes git's reason (the original
+message, which carries the hook's stderr), names the branch to fix it on and `factory save <id>`
+as the next step. Nothing else changes in the order of checks: the gate, the check commands and
+`requireStoryBranch` still run before anything is written, so a refused move writes and commits
+nothing, and the pathspec commit in `commitFile` already keeps other files out.
+
+Responsibilities and dependencies:
+
+- `branches.ts` owns the knowledge about where a story lives and how its commit is named.
+  New exports: `homeBranch(story, config)` (`story.meta.branch ?? config.git.baseBranch`, used by
+  `requireStoryBranch` and by the failure message of `commitMove`) and
+  `backlogCommitMessage(story)` (`chore(backlog): <id> <status>`, used by the default of
+  `commitStory` and by `sync`, which removes the duplicated template literal). `sync` keeps
+  `commitFile`, because `requireStoryBranch` would refuse on the base branch.
+- `workflow.ts` owns the moves; `commitMove` stays private there because its three callers live
+  there. It depends on `backlog.ts` (`saveStory`) and `branches.ts` (`commitStory`, `homeBranch`),
+  as the commands do today. `git.ts` and `backlog.ts` do not change.
+- Skills only lose the `factory save` calls that followed a move; the CLI holds the rule.
+
+**Tasks**
+
+- [ ] T1: The CLI commits the story file with every move.
+  Files: `plugin/cli/commands/branches.ts` (`homeBranch`, `backlogCommitMessage`, both used in
+  `requireStoryBranch` and `commitStory`), `plugin/cli/commands/workflow.ts` (`commitMove` with the
+  failure message; `approve`, `transition` and `start` end with it; `sync` uses
+  `backlogCommitMessage`), `plugin/cli/commands.ts` (USAGE: `transition` and `start` say that they
+  commit the story file).
+  Test helper in `test/helpers.ts`: `refuseCommits(p, reason)` writes `.git/hooks/pre-commit`
+  (`#!/bin/sh`, prints the reason to stderr, `exit 1`, written with `\n` and mode `0o755`) and
+  returns a function that removes it.
+  Tests in `test/workflow.test.ts`, one per scenario, each asserting the subject of
+  `git log -1 --format=%s` and the branch:
+  - "A transition commits the story file": `reachInProgress`, move to `review`; the output matches
+    `Committed on story/SF-0001-greet-the-user: chore(backlog): SF-0001 review` and the story file
+    is clean in `git status --porcelain`.
+  - "A move before planning is committed on the base branch": `draft → refinement` on `main`.
+  - "Starting a story commits it on the new story branch": `makeReady`, force
+    `awaiting-approval`, `approve`; remember `git rev-parse main`; `start` names the commit, the
+    story branch is checked out, its last subject is `chore(backlog): SF-0001 planning`, and `main`
+    still points to the remembered commit.
+  - "A started story shows as planning on the base branch": in "the list shows started stories
+    with their real state" and "the list filters a started story by its real status", drop the
+    `factory save` after `start` and assert that `git status --porcelain` is empty after the
+    switch to `main`.
+  - "Starting a story that already has its branch commits on that branch": `startStory`, force
+    `ready` on the story branch, `start` again; the last subject on that branch is
+    `chore(backlog): SF-0001 planning`.
+  - "A move to blocked is committed": `reachInProgress`, move to `blocked` with `--note`.
+  - "The commit includes what the agents wrote into the story": move to `review`, fill the Review
+    round without saving, move to `qa`; `git show HEAD:backlog/stories/SF-0001-greet-the-user.md`
+    contains the verdict and `status: qa`, and the tree is clean.
+  - "A refused transition commits nothing": `startStory`, try `in-progress` without tasks; it is
+    refused, `HEAD` is unchanged and the file still reads `planning` with the same Log.
+  - "Only the story file is committed": on `main`, write `other.txt` and create SF-0002 with
+    `factory new`, move SF-0001 to `refinement`; `git show --name-only --format= HEAD` lists only
+    the SF-0001 file, and `other.txt` and the SF-0002 file are still in `git status --porcelain`.
+  - "A failed commit is reported": `refuseCommits`, move to `refinement`; the refusal contains the
+    hook's reason and `factory save SF-0001`, the file reads `refinement` and is uncommitted, `HEAD`
+    is unchanged; after removing the hook, `save` commits `chore(backlog): SF-0001 refinement`.
+  - "A failed commit on start is reported": `approve` first, then `refuseCommits` and `start`; the
+    refusal contains the reason, the story branch exists and is checked out, the file reads
+    `planning` and is uncommitted; after removing the hook, `save` commits on the story branch.
+  - "save still commits content changes": the existing test "save commits nothing but the story
+    file" covers it and stays.
+  In "a story runs from draft to done", drop the two `factory save` calls after `transition` and
+  assert that `transition` names its commit once. `npm test`, `npm run typecheck` and
+  `npm run lint` pass.
+- [ ] T2: Skills no longer save after a move.
+  Files: `plugin/skills/implement/SKILL.md` (step 3 drops "and `factory save $0`", step 5 goes),
+  `plugin/skills/plan/SKILL.md` (step 1: `factory start` "creates the story branch and commits the
+  story there"; step 4 drops the `save`), `plugin/skills/qa/SKILL.md` (step 3: both bullets drop
+  the save; step 7: "Then push again" without `factory save`; step 5 keeps its `save` before the
+  push), `plugin/skills/refine/SKILL.md` (step 6 says "run `factory save $0` and stop" instead of
+  "save the story and stop"; step 8 goes), `plugin/skills/review/SKILL.md` (step 4 goes).
+  `plugin/skills/story/SKILL.md` keeps its `save` after `factory new`. Agents, `README.md` and
+  `docs/concept.md` already describe the new behaviour (concept section 7: "moves the story on and
+  commits the story file") and stay unchanged.
+  Test in `test/plugin.test.ts`, "skills save only content changes, not moves": for every
+  `plugin/skills/*/SKILL.md`, no line that runs `factory transition` or `factory start` mentions
+  `save`, and the number of `factory save` calls per skill is exactly qa 1, refine 1, story 1 and
+  0 for all others, so a dropped content save fails as well as a new save after a move.
+
 ## Review
 
 ## QA Report
@@ -253,3 +342,5 @@ Scenario: Skills no longer save after a transition
 - 2026-12-21T21:22Z draft → refinement (Product Owner)
 - 2026-12-21T21:31Z refinement → awaiting-approval (Architect)
 - 2026-12-21T21:33Z awaiting-approval → ready (Human)
+- 2026-12-21T21:34Z ready → planning (Architect)
+- 2026-12-21T21:36Z planning → in-progress (Architect)
