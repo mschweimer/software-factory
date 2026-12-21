@@ -2,12 +2,12 @@
 id: SF-0017
 title: "Commit the story file with every transition"
 type: tech-story
-status: qa
+status: awaiting-merge
 priority: 1
 forecast_tokens: 350000
 actual_tokens: 0
 branch: story/SF-0017-commit-the-story-file-with-every-transition
-pr: null
+pr: https://github.com/mschweimer/software-factory/pull/9
 review_retries: 0
 qa_retries: 0
 created: 2026-12-15
@@ -390,3 +390,4 @@ Checks: test passed (111/111), lint passed, typecheck passed
 - 2026-12-21T21:36Z planning → in-progress (Architect)
 - 2026-12-21T21:44Z in-progress → review (Developer)
 - 2026-12-21T21:47Z review → qa (Reviewer)
+- 2026-12-21T21:53Z qa → awaiting-merge (QA)
