@@ -17,8 +17,12 @@ export function storyBranch(story: Story, config: Config): string {
 }
 
 /** Stories without a branch live on the base branch, all others on their own branch. */
+export function homeBranch(story: Story, config: Config): string {
+  return story.meta.branch ?? config.git.baseBranch;
+}
+
 export function requireStoryBranch(story: Story, root: string, config: Config): void {
-  const wanted = story.meta.branch ?? config.git.baseBranch;
+  const wanted = homeBranch(story, config);
   const actual = currentBranch(root);
   if (actual !== wanted) {
     throw new Refusal(
@@ -35,11 +39,16 @@ export function requireCommittedCode(root: string): void {
   }
 }
 
+/** The message of the commit that records the story in its current state. */
+export function backlogCommitMessage(story: Story): string {
+  return `chore(backlog): ${story.meta.id} ${story.meta.status}`;
+}
+
 /** Commits the story file on the story's own branch. */
 export function commitStory(story: Story, root: string, config: Config, message?: string): string {
   requireStoryBranch(story, root, config);
   if (!isModified(root, story.file)) return "Nothing to commit.";
-  const text = message ?? `chore(backlog): ${story.meta.id} ${story.meta.status}`;
+  const text = message ?? backlogCommitMessage(story);
   commitFile(root, story.file, text);
   return `Committed on ${currentBranch(root)}: ${text}`;
 }

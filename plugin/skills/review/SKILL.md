@@ -20,6 +20,5 @@ Story: $0
    - `changes-requested`: `factory transition $0 in-progress --by Reviewer`
    - If the factory cannot read the verdict, or refuses `approved` because a principle is not ticked, have the Reviewer correct its round. Never write a verdict or tick a principle yourself.
    - If all retries are used, explain what keeps failing. If the user agrees, run `factory transition $0 blocked --by Reviewer --note "<what happened, what was tried, what to decide>"`.
-4. Run `factory save $0`.
 
 Tell the user the verdict and the findings. Next is `/factory:qa $0`, or `/factory:implement $0` after changes were requested.

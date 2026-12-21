@@ -13,9 +13,9 @@ allowed-tools:
 
 Story: $0
 
-1. Run `factory expect $0 ready planning`. If it is `ready`, run `factory start $0`, which creates the story branch.
+1. Run `factory expect $0 ready planning`. If it is `ready`, run `factory start $0`, which creates the story branch and commits the story there.
 2. Start the agent `factory:architect` in the foreground: story $0, mode planning.
 3. If the Architect reports that the plan contradicts the story, ask the user how to go on.
-4. Run `factory transition $0 in-progress --by Architect`, then `factory save $0`.
+4. Run `factory transition $0 in-progress --by Architect`.
 
 Give the user the approach and the tasks in a few lines. Next is `/factory:implement $0`.

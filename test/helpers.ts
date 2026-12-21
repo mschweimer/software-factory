@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -113,6 +114,16 @@ export function startStory(p: Project): void {
   p.force("awaiting-approval");
   p.factory("approve", "1");
   p.factory("start", "1");
+}
+
+/** Makes git refuse every commit in `p` with `reason`; returns the function that undoes it. */
+export function refuseCommits(p: Project, reason: string): () => void {
+  const hooks = join(p.dir, ".git", "hooks");
+  const hook = join(hooks, "pre-commit");
+  // A template without hooks leaves the folder out of a new repository.
+  mkdirSync(hooks, { recursive: true });
+  writeFileSync(hook, `#!/bin/sh\necho "${reason}" >&2\nexit 1\n`, { mode: 0o755 });
+  return () => rmSync(hook);
 }
 
 /** Brings SF-0001 to in-progress with its only task ticked. */
