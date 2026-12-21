@@ -359,6 +359,27 @@ Responsibilities and dependencies:
 
 ### Round 1
 
+All scenarios were run with the branch's `plugin/cli/factory.js` in temporary git projects, then the matching tests in `test/workflow.test.ts` and `test/plugin.test.ts` were run.
+
+- [x] A transition commits the story file — `transition 1 review --by Developer` on the story branch printed `SF-0001: in-progress → review. Committed on story/SF-0001-greet-the-user: chore(backlog): SF-0001 review`, and `git log -1` has that subject
+- [x] A move before planning is committed on the base branch — `draft → refinement` and `refinement → awaiting-approval` on `main` each made one commit, `chore(backlog): SF-0001 refinement` and `... awaiting-approval`
+- [x] Starting a story commits it on the new story branch — `start 1` after `approve` printed `Committed on story/SF-0001-greet-the-user: chore(backlog): SF-0001 planning`, the story branch is checked out, and `git rev-parse main` did not change
+- [x] A started story shows as planning on the base branch — after `git switch main`, `git status --porcelain` was empty and `factory list` showed `planning (1)  SF-0001`
+- [x] Starting a story that already has its branch commits on that branch — with the status set back to `ready` on the story branch, `start 1` committed `chore(backlog): SF-0001 planning` on that branch
+- [x] A move to blocked is committed — `transition 1 blocked --by QA --note ...` was committed as `chore(backlog): SF-0001 blocked` (through `save` after the failed-hook case below). The test "a move to blocked is committed" passes
+- [x] The commit includes what the agents wrote into the story — a Review round written without committing, then `review → qa`: `git show HEAD:<file>` has the verdict, the text of the round and `status: qa`, and the tree is clean
+- [x] A refused transition commits nothing — `refinement → awaiting-approval` without content and `planning → in-progress` without tasks were refused with the unmet gate. HEAD did not move and the file stayed byte-identical. Unknown state, unknown id, missing state and a move to the same state are refused without a commit
+- [x] Only the story file is committed — with a staged change to a tracked file, a modified other story, a staged new story and untracked files, `git show --name-only HEAD` listed only the moved story's file, and all other changes stayed as they were
+- [x] A failed commit is reported — with a `pre-commit` hook that exits 1, `transition 1 blocked` failed with `SF-0001 is now in "blocked", but its story file is not committed: git commit failed: hook says no: lint broke` plus `Fix the cause on branch "story/SF-0001-greet-the-user", then run "factory save SF-0001".` HEAD did not move and the file was `blocked` and staged. `save` still failed while the hook was there and committed `chore(backlog): SF-0001 blocked` once it was removed
+- [x] A failed commit on start is reported — with the failing hook, `start 1` failed with the hook's reason and the `factory save SF-0001` hint. The story branch exists and is checked out, the file has `status: planning` and the branch set, and it is staged but not committed. `main` did not change. A second `start` is refused (`expected "ready"`), and `save` committed `chore(backlog): SF-0001 planning` on the story branch after the hook was removed
+- [x] save still commits content changes — after a Plan edit without a move, `save 1` committed the file. Without a change, it printed `Nothing to commit.`
+- [x] Skills no longer save after a transition — no skill line that runs `factory transition` or `factory start` also saves. `factory save` is left only in qa step 5 (before the push), refine step 6 (stop with open questions) and story step 6 (after `factory new`). The test "skills save only content changes, not moves" passes
+- [x] Skills, agents and documentation match the new behaviour — USAGE says `transition` and `start` commit the story file, and the plan skill says `start` commits the story. `docs/concept.md` section 7 ("moves the story on and commits the story file") and the Developer agent ("Do not commit the story file") agree. No skill, agent or doc still asks for a save after a move
+
+Checks: test passed (111/111), lint passed, typecheck passed
+
+**Verdict:** passed
+
 ## Log
 
 - 2026-12-15T22:20Z created (Product Owner)
