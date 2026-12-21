@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -101,6 +102,21 @@ test("hooks.json runs the guard for every tool that changes files", () => {
   const command: string = entry.hooks[0].command;
   const script = /"\$\{CLAUDE_PLUGIN_ROOT\}\/(.+)"$/.exec(command)?.[1] ?? "";
   assert.ok(existsSync(new URL(`../plugin/${script}`, import.meta.url)), command);
+});
+
+test("skills save only content changes, not moves", () => {
+  // transition and start commit the story file themselves.
+  const contentSaves: Record<string, number> = { qa: 1, refine: 1, story: 1 };
+  const skills = new URL("../plugin/skills/", import.meta.url);
+  for (const skill of readdirSync(skills)) {
+    const text = readFileSync(new URL(`${skill}/SKILL.md`, skills), "utf8");
+    for (const line of text
+      .split("\n")
+      .filter((line) => /factory (transition|start) /.test(line))) {
+      assert.doesNotMatch(line, /save/, `${skill}: ${line}`);
+    }
+    assert.equal(text.match(/factory save /g)?.length ?? 0, contentSaves[skill] ?? 0, skill);
+  }
 });
 
 test("Node versions with known vulnerabilities are refused", () => {
