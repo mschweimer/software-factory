@@ -2,7 +2,7 @@
 id: SF-0017
 title: "Commit the story file with every transition"
 type: tech-story
-status: awaiting-approval
+status: ready
 priority: 1
 forecast_tokens: 350000
 actual_tokens: 0
@@ -252,3 +252,4 @@ Scenario: Skills no longer save after a transition
 - 2026-12-15T22:20Z created (Product Owner)
 - 2026-12-21T21:22Z draft → refinement (Product Owner)
 - 2026-12-21T21:31Z refinement → awaiting-approval (Architect)
+- 2026-12-21T21:33Z awaiting-approval → ready (Human)
