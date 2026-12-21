@@ -2,7 +2,7 @@
 id: SF-0017
 title: "Commit the story file with every transition"
 type: tech-story
-status: review
+status: qa
 priority: 1
 forecast_tokens: 350000
 actual_tokens: 0
@@ -336,7 +336,28 @@ Responsibilities and dependencies:
 
 ### Round 1
 
+- **Note** `plugin/skills/review/SKILL.md:22` — the removed step 4 also ran on the one path without a move: all retries are used, `transition … in-progress` is refused, and the user does not agree to block. The Reviewer's round then stays uncommitted on the story branch until the next move. `/factory:qa` step 3 has the same gap, and had it before this change. This does no harm, since `requireCommittedCode` ignores `backlog/` and the next move commits the round. The Technical Notes chose to drop step 4, so this is not blocking. A `factory save $0` when the user declines would close it.
+- **Note** `test/workflow.test.ts:391` — `STORY_FILE` and `STORY_BRANCH` are new, but the same literals stay in the same file at lines 37, 52, 199 and 386, and `checkedOut` repeats line 37. Using the constants there would make the knowledge live in one place inside the file.
+- **Note** `test/helpers.ts:120` — `refuseCommits` writes `.git/hooks/pre-commit`. On a machine with a global `core.hooksPath`, git ignores that folder and both failed-commit tests fail for the wrong reason. Setting `core.hooksPath` locally in the temporary repository would make them independent of the developer's git config.
+- Verified: all 13 scenarios have a test or a skill change. `npm test` (111 pass), `npm run typecheck` and `npm run lint` are green. Gate, check commands and `requireStoryBranch` still run before `saveStory`, so a refused move writes nothing. `start` commits only after `git switch --create`, so `main` stays unchanged. On a failed commit, the file stays staged and `save` picks it up, as the tests show. USAGE, the plan skill text and the save counts in `plugin.test.ts` match the new behaviour. Agents, `README.md` and `docs/concept.md` need no change (concept section 7 already says the CLI "moves the story on and commits the story file").
+- [x] Single responsibility: every module, class and function has one reason to change — `commitMove` only records a move in git. `homeBranch` and `backlogCommitMessage` hold one piece of branch and commit knowledge each, in `branches.ts`.
+- [x] Open/closed: new behaviour is added next to existing code, without rewriting unrelated parts of it — the three moves now end through the new `commitMove`. `git.ts`, `backlog.ts` and the gates are untouched.
+- [x] Liskov substitution: every implementation can replace what it implements without surprising the caller — no subtypes or interface implementations are added. `commitMove` keeps throwing `Refusal`, as callers of the commands expect.
+- [x] Interface segregation: no caller depends on functions, methods or fields it does not use — `commitMove` destructures only `root` and `config`, `homeBranch` takes story and config, and `backlogCommitMessage` takes only the story.
+- [x] Dependency inversion: domain logic does not depend on details such as I/O, frameworks or the command line — `lifecycle.ts`, `gates.ts` and `model.ts` are unchanged. The git work stays in the command layer (`workflow.ts`, `branches.ts`), as before.
+- [x] Meaningful names: names say what things are and do, without abbreviations or a comment to explain them — `homeBranch`, `backlogCommitMessage`, `commitMove`, `refuseCommits`, `lastCommitSubject` and `checkedOut` say what they are.
+- [x] Small functions: every function does one thing on one level of abstraction — `commitMove` is a save, a commit and one error translation. The new tests and helpers are short.
+- [x] No duplication: every piece of logic and knowledge exists once — the message convention now exists only in `backlogCommitMessage`, used by `commitStory` and `sync`. Save-commit-report exists only in `commitMove`. The branch rule exists only in `homeBranch`. The leftover test literals are older code (see Note).
+- [x] No dead code: no unused code, commented-out code or leftover debug output — every new export has two users. The removed `saveStory`/`commitStory` calls leave no orphaned imports (`commitFile` is still used by `sync`).
+- [x] Comments explain why, not what — the `commitMove` JSDoc explains why the refusal names `factory save`. The hook comment explains why `mkdirSync` is needed. The plugin test comment explains why the save counts are low.
+- [x] Explicit errors: nothing fails silently, and errors say what went wrong — a refused commit becomes a refusal that says the story is already in its new state, quotes git's reason and names the branch and `factory save <id>`. Errors that are not refusals are rethrown unchanged.
+- [x] Keep it simple: no abstraction, option or generality without a current use — `commitMove` has three callers, `homeBranch` two and `backlogCommitMessage` two. There is no new option or parameter.
+
+**Verdict:** approved
+
 ## QA Report
+
+### Round 1
 
 ## Log
 
@@ -347,3 +368,4 @@ Responsibilities and dependencies:
 - 2026-12-21T21:34Z ready → planning (Architect)
 - 2026-12-21T21:36Z planning → in-progress (Architect)
 - 2026-12-21T21:44Z in-progress → review (Developer)
+- 2026-12-21T21:47Z review → qa (Reviewer)
