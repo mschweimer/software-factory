@@ -391,8 +391,7 @@ test("save commits nothing but the story file", (t) => {
 const STORY_FILE = "backlog/stories/SF-0001-greet-the-user.md";
 const STORY_BRANCH = "story/SF-0001-greet-the-user";
 
-/** The subject of the commit that HEAD points to. */
-const lastCommit = (p: Project) => p.git("log", "-1", "--format=%s").trim();
+const lastCommitSubject = (p: Project) => p.git("log", "-1", "--format=%s").trim();
 const checkedOut = (p: Project) => p.git("branch", "--show-current").trim();
 const head = (p: Project) => p.git("rev-parse", "HEAD").trim();
 
@@ -404,7 +403,7 @@ test("a transition commits the story file", (t) => {
     `SF-0001: in-progress → review. Committed on ${STORY_BRANCH}: chore(backlog): SF-0001 review`,
   );
   assert.equal(checkedOut(p), STORY_BRANCH);
-  assert.equal(lastCommit(p), "chore(backlog): SF-0001 review");
+  assert.equal(lastCommitSubject(p), "chore(backlog): SF-0001 review");
   assert.equal(p.git("status", "--porcelain"), "");
 });
 
@@ -412,7 +411,7 @@ test("a move before planning is committed on the base branch", (t) => {
   const p = project(t);
   p.factory("transition", "1", "refinement", "--by", "Product Owner");
   assert.equal(checkedOut(p), "main");
-  assert.equal(lastCommit(p), "chore(backlog): SF-0001 refinement");
+  assert.equal(lastCommitSubject(p), "chore(backlog): SF-0001 refinement");
   assert.equal(p.git("status", "--porcelain"), "");
 });
 
@@ -428,7 +427,7 @@ test("starting a story commits it on the new story branch", (t) => {
       `Committed on ${STORY_BRANCH}: chore(backlog): SF-0001 planning`,
   );
   assert.equal(checkedOut(p), STORY_BRANCH);
-  assert.equal(lastCommit(p), "chore(backlog): SF-0001 planning");
+  assert.equal(lastCommitSubject(p), "chore(backlog): SF-0001 planning");
   assert.equal(p.git("rev-parse", "main").trim(), base);
 });
 
@@ -438,7 +437,7 @@ test("starting a story that already has its branch commits on that branch", (t) 
   p.force("ready");
   p.factory("start", "1");
   assert.equal(checkedOut(p), STORY_BRANCH);
-  assert.equal(lastCommit(p), "chore(backlog): SF-0001 planning");
+  assert.equal(lastCommitSubject(p), "chore(backlog): SF-0001 planning");
   assert.equal(p.git("status", "--porcelain"), "");
 });
 
@@ -446,7 +445,7 @@ test("a move to blocked is committed", (t) => {
   const p = project(t);
   reachInProgress(p);
   p.factory("transition", "1", "blocked", "--by", "Developer", "--note", "stuck");
-  assert.equal(lastCommit(p), "chore(backlog): SF-0001 blocked");
+  assert.equal(lastCommitSubject(p), "chore(backlog): SF-0001 blocked");
 });
 
 test("the commit includes what the agents wrote into the story", (t) => {
@@ -513,7 +512,7 @@ test("a failed commit is reported and save commits the move later", (t) => {
 
   allowCommits();
   p.factory("save", "1");
-  assert.equal(lastCommit(p), "chore(backlog): SF-0001 refinement");
+  assert.equal(lastCommitSubject(p), "chore(backlog): SF-0001 refinement");
   assert.equal(p.git("status", "--porcelain"), "");
 });
 
